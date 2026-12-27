@@ -1,5 +1,5 @@
-// Hands the game our layouts at the moment it reads its own. The launcher and the home screen are read once per game
-// start, the app's own flow and screen each time the app opens. Works only on the build whose code is as expected.
+// Hands the game our layouts at the moment it reads its own. The launcher, the home screen and the app's flow are
+// read once per game start, in any order, the app's screen each time the app opens. Works only on the build whose code is as expected.
 #pragma once
 #include <windows.h>
 
@@ -64,11 +64,12 @@ inline bool replacement(const MemoryName& file, MemoryName& out) {
             if (launcherProblem || !edited(file, phone_edit::editHome, homeProblem, out)) return false;
             return homeDone = true;
         case phone_edit::File::Flow:
+            // Kept by the game from the first read on, which may come before the launcher's. Only our tile leads to it.
             out = {pages::kFlow, sizeof(pages::kFlow), file.rest};
-            return launcherIsOurs();
+            return !launcherProblem;
         case phone_edit::File::Screen:
             out = {pages::kScreen, sizeof(pages::kScreen), file.rest};
-            return launcherIsOurs();
+            return !launcherProblem;
         case phone_edit::File::Other: break;
     }
     return false;
