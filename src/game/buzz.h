@@ -5,6 +5,7 @@
 #include <string>
 
 #include "sdk/inc/main.h"
+#include "../notice.h"
 #include "notification.h"
 
 class Buzz {
@@ -15,15 +16,23 @@ public:
         badge_ = hook ? reinterpret_cast<Badge>(reinterpret_cast<void*>(GetProcAddress(hook, "phoneAppBadge"))) : nullptr;
     }
 
-    void order(const std::string& words, int milliseconds) {
+    void order(const std::string& words, double now) {
         clear();
-        order_ = cards_.post(kSender, words, milliseconds, Notifications::Whole);
+        desk_.put({words, 15000, true}, now);
     }
 
-    void say(const std::string& words, int milliseconds = 6000) { cards_.post(kSender, words, milliseconds); }
+    void say(const std::string& words, double now) { desk_.put({words, 6000, false}, now); }
+
+    void step(double now, bool holdsPhone) {
+        const auto notice = desk_.take(now, holdsPhone);
+        if (!notice) return;
+        const uint32_t card = cards_.post(kSender, notice->words, notice->milliseconds, notice->isOrder ? Notifications::Whole : Notifications::Small);
+        if (notice->isOrder) order_ = card;
+    }
 
     // Takes the card of an order down.
     void clear() {
+        desk_.dropOrder();
         cards_.withdraw(order_);
         order_ = 0;
     }
@@ -44,6 +53,7 @@ private:
     static constexpr const char* kSender = "Hotbox";
     static constexpr int kObjectiveMs = 9000;
 
+    hotbox::NoticeDesk desk_;
     Notifications cards_;
     uint32_t order_ = 0;
     std::string objective_;

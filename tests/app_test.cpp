@@ -2,10 +2,25 @@
 #include "../src/phone_events.h"
 #include "../src/rules/jolt.h"
 #include "../src/screen.h"
+#include "../src/notice.h"
 #include "check.h"
 
 using namespace hotbox;
 using phone::Listener, phone::Press;
+
+TEST("a held phone keeps only the last notice, and not for long") {
+    hotbox::NoticeDesk desk;
+    desk.put({"You missed an order.", 6000, false}, 1);
+    desk.put({"New order", 15000, true}, 2);
+    CHECK(!desk.take(3, true));
+    CHECK(desk.take(40, false)->words == "New order" && !desk.take(41, false));
+    desk.put({"New order", 15000, true}, 50);
+    desk.dropOrder();
+    CHECK(!desk.take(51, false));
+    desk.put({"Take a photo first.", 6000, false}, 60);
+    desk.dropOrder();
+    CHECK(!desk.take(85, true) && !desk.take(86, false));
+}
 
 TEST("names hash as the game hashes them") {
     static_assert(names::joaat("examplephoneapp") == names::joaat("ExamplePhoneApp"));
