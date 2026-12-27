@@ -8,7 +8,7 @@ Food deliveries for the people of Leonida, as an app on the in-game phone.
 You need larp with [ViceHook](https://github.com/0x000NULL/vicehook) 0.32 or newer, and the game build Xbox Series 1.0.2.1. On another build the app stays off and says so in `LarpHotbox.log`.
 
 1. Build it with `./build.sh` (needs mingw-w64 and Python 3).
-2. Copy `build/LarpHotbox.asi` and `assets/LarpHotbox.wav` to the `mods` folder beside `larp.exe`.
+2. Copy `build/LarpHotbox.asi` to the `mods` folder beside `larp.exe`.
 3. Start the game. The game reads its home screen once, so a running game shows the app only after a restart.
 
 No game file is changed. To remove the app, delete the files that start with `LarpHotbox`.
@@ -18,9 +18,11 @@ No game file is changed. To remove the app, delete the files that start with `La
 Hotbox is the game's own food delivery company. Open the phone, pick the red tile with the flame and choose **Go online**.
 
 - **Earn by Offer** shows the pay before you accept. **Earn by Time** pays by the hour, hides the pay and ends when you turn down a second order.
-- Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a notification tells you about an offer.
-- Go to the restaurant, get out, confirm the pickup once the kitchen is done, and carry the bag to the customer.
-- Some customers come to the door. Others want the order left there, and then the app asks for a photo.
+- Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a notification from Hotbox tells you about an offer.
+- An order leads you like a mission: a marker, a route on the map and a line that says what to do next. Your own waypoint stays where you put it.
+- At the restaurant the bag comes out on a table when the kitchen is done. Pick it up like the game's own grocery bags. That confirms the pickup.
+- Carrying is the game's own. Get into a car with the bag, or open a trunk and stow it there, like a stash bag. You can put the bag down anywhere, and the marker leads you back if you forget it.
+- An order goes to the front door of a house or to a person on a street corner. At a door, put the bag down and take a photo with the app, or hand it over if the customer waits there. On the corner, walk up to the customer and choose **Hand Over**. Then complete the delivery on the phone.
 - Crashes, falls and water spoil the food. Late or spoiled orders cost stars and get honest reviews.
 - Lunch, dinner and late nights are busy: offers come faster and carry peak pay.
 - Your pay collects in the app. **Go offline** sends it to your bank account for free, **Fast Pay** sends it at once for $1.99, once a day.
@@ -38,14 +40,10 @@ wait_between_offers = 1.0   ; 0.5 is twice as many offers
 [pay]
 into_bank = 1               ; 0 pays cash. Before the story opens your bank account you get cash either way
 
-[phone]
-sound = 1
-volume = 0.5
-
 [world]
-route = 1                   ; set the map's route to the restaurant and the customer
-bag = 1                     ; carry the bag in your hand
-customers = 1               ; a person waits at the door
+guide = 1                   ; the route on the map and the line that says what to do next
+bag = 1                     ; a real bag to pick up, carry and stow. 0 confirms everything on the phone
+customers = 1               ; people wait at the door or on the corner
 ```
 
 ## How it works
@@ -54,7 +52,7 @@ customers = 1               ; a person waits at the door
 
 `src/rules/` holds the delivery rules and `src/view.h` the words of each page. Neither knows about the game, so `./test.sh` tests them without it. `tools/preview.sh` draws every page to `build/preview.png`.
 
-The app uses the game's unused sandbox app and reminder icon. It works beside larp-tv, larp-phone and larp-ma-radio.
+The app uses the game's unused sandbox app and reminder icon. It works beside larp-tv, larp-phone and larp-ma-radio. ViceHook lets four plugins listen to the phone at once: with a fifth, the last one to start goes without.
 
 The steps of a delivery, the ratings and the pay follow a real courier app. This is a fan project and has nothing to do with any delivery company or with the makers of the game.
 

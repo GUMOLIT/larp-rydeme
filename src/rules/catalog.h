@@ -35,7 +35,8 @@ inline constexpr Menu kMenus[] = {
 };
 inline const Menu& menuOf(Food food) { return kMenus[static_cast<int>(food)]; }
 
-enum class Handoff { LeaveAtDoor, HandItToMe };
+enum class Handoff { LeaveAtDoor, HandItToMe, MeetOutside };
+inline bool inPerson(Handoff handoff) { return handoff != Handoff::LeaveAtDoor; }
 
 struct Instruction {
     Handoff handoff;
@@ -44,7 +45,7 @@ struct Instruction {
 inline constexpr Instruction kInstructions[] = {
     {Handoff::LeaveAtDoor, "Leave it at my door. Baby asleep, do NOT knock."},
     {Handoff::LeaveAtDoor, "Leave at my door. The gator in the yard is mine."},
-    {Handoff::LeaveAtDoor, "Leave it by the mailbox. HOA is watching."},
+    {Handoff::LeaveAtDoor, "Leave it on the step. The HOA is watching."},
     {Handoff::LeaveAtDoor, "Put it by the door and text me. I'm live streaming."},
     {Handoff::LeaveAtDoor, "Leave at my door. If my ex answers, wrong house."},
     {Handoff::LeaveAtDoor, "Please leave it at my door. Thank you, hon!"},
@@ -52,10 +53,16 @@ inline constexpr Instruction kInstructions[] = {
     {Handoff::LeaveAtDoor, "Leave at my door. Ignore the smell."},
     {Handoff::HandItToMe, "Hand it to me. I'm the one in the bathrobe."},
     {Handoff::HandItToMe, "Hand it to me. Raccoons got the last three."},
-    {Handoff::HandItToMe, "Meet me outside. I'm not telling my wife."},
+    {Handoff::HandItToMe, "Hand it to me, quietly. I'm not telling my wife."},
     {Handoff::HandItToMe, "Hand it to me please. The bell is broken."},
     {Handoff::HandItToMe, "Hand it to me. I will be counting the fries."},
-    {Handoff::HandItToMe, "I'm out front. Honk and I'm calling the cops."},
+    {Handoff::HandItToMe, "I'm at the door. Honk and I'm calling the cops."},
+    {Handoff::MeetOutside, "I'm on the corner. Not like that."},
+    {Handoff::MeetOutside, "Meet me on the corner. My car just got towed."},
+    {Handoff::MeetOutside, "I'm at the crossing. Look for the hungry one."},
+    {Handoff::MeetOutside, "On the corner. My boss thinks I'm at the dentist."},
+    {Handoff::MeetOutside, "Waiting on the corner. My ride is an hour late."},
+    {Handoff::MeetOutside, "Bring it to the corner. I don't tell apps where I live."},
 };
 inline constexpr int kInstructionCount = static_cast<int>(sizeof(kInstructions) / sizeof(kInstructions[0]));
 

@@ -10,6 +10,7 @@
 #include "game/phone_watch.h"
 #include "game/publisher.h"
 #include "game/record_file.h"
+#include "objective.h"
 #include "rules/jolt.h"
 #include "screen.h"
 
@@ -21,9 +22,7 @@ bool g_hooked = false;
 struct Settings {
     float wait = configGetFloat("offers", "wait_between_offers", 1);
     bool payIntoBank = configGetBool("pay", "into_bank", TRUE);
-    bool sound = configGetBool("phone", "sound", TRUE);
-    float volume = configGetFloat("phone", "volume", 0.5f);
-    Errand::Wishes errand{configGetBool("world", "route", TRUE) != FALSE, configGetBool("world", "bag", TRUE) != FALSE,
+    Errand::Wishes errand{configGetBool("world", "guide", TRUE) != FALSE, configGetBool("world", "bag", TRUE) != FALSE,
                           configGetBool("world", "customers", TRUE) != FALSE};
 };
 
@@ -34,7 +33,7 @@ void log(const std::string& words) {
 
 class App {
 public:
-    App() : driver_(GetTickCount64()), errand_(settings_.errand), buzz_(g_module, settings_.sound, settings_.volume), file_(g_module) {
+    App() : driver_(GetTickCount64()), errand_(settings_.errand), buzz_(names::name64(kIcon)), file_(g_module) {
         if (!file_.load(driver_.record)) log("The record could not be read. It is kept as .bad, and a new one begins.");
         driver_.waitFactor = std::clamp(static_cast<double>(settings_.wait), 0.05, 20.0);
     }
@@ -42,7 +41,7 @@ public:
     bool begin() {
         if (!phone_watch::begin() || !phoneAppAdd(phone::kAppId, names::name64(icon()))) return false;
         publisher_.begin();
-        errand_.removeForgottenBag();
+        OrderBag::removeForgotten();
         return true;
     }
 
@@ -50,11 +49,13 @@ public:
         if (!measure()) return;
         for (const phone::Message& message : phone_watch::take()) listener_.hear(message, now_);
         for (const phone::Press press : listener_.takePresses()) answer(press);
+        world_.bag = errand_.lookAtBag(driver_, world_, player_);
         driver_.tick(world_);
         errand_.follow(driver_, world_, player_);
         if (driver_.hasFood()) driver_.shake(jolts_.feel(ride()));
         else jolts_.forget();
         for (const hotbox::Event event : driver_.takeEvents()) tell(event);
+        if (settings_.errand.guide) buzz_.objective(hotbox::objective(driver_, world_));
         publisher_.tileFocused(listener_.tileFocused());
         around_.storeStreet = errand_.storeStreet, around_.doorStreet = errand_.doorStreet;
         setDueTime();
@@ -64,11 +65,12 @@ public:
 
 private:
     // The game ships an icon for a reminder app that its phone doesn't have. Ours takes its place as it is read.
+    static constexpr const char* kIcon = "app_icon_reminder";
     static const char* icon() {
         constexpr uint64_t kOffset = 0x7340000;
         constexpr uint32_t kStoredSize = 10180;
         const bool swapped = textureSwapAdd("ttdb_ui.ttpf", kOffset, kStoredSize, sizeof(pages::kIcon), pages::kIcon) > 0;
-        return swapped ? "app_icon_reminder" : "app_icon_default";
+        return swapped ? kIcon : "app_icon_default";
     }
 
     // FALSE while there is no player to speak of: loading, or a black screen.
@@ -114,7 +116,7 @@ private:
         if (press == phone::Press::Opened) buzz_.badge(phone::kAppId, false);
         const auto action = screen_.meaning(press, now_);
         if (!action) return;
-        if (*action == hotbox::Action::Directions) errand_.lead(driver_), buzz_.say("Route set on the map");
+        if (*action == hotbox::Action::Directions) errand_.lead(driver_), buzz_.say("The route is on your map.");
         driver_.press(*action, world_);
     }
 
@@ -124,34 +126,37 @@ private:
         switch (event) {
             case Event::OfferArrived:
                 if (looking) break;
-                buzz_.order("New order from " + std::string(driver_.offer().shop().name) + ". Open the phone within 45 seconds.", 12);
+                buzz_.order("New order from " + std::string(driver_.offer().shop().name) + ". Open Hotbox within 45 seconds to accept it.", 15000);
                 buzz_.badge(phone::kAppId, true);
                 break;
             case Event::OfferExpired:
                 buzz_.clear();
-                if (!looking) buzz_.say("You missed an offer");
+                if (!looking) buzz_.say("You missed an order.");
                 break;
             case Event::OfferAccepted: buzz_.clear(); break;
             case Event::OrderReady:
-                if (!looking) buzz_.say("The order is ready");
+                if (!looking) buzz_.say("The order is ready for pickup.");
                 break;
-            case Event::PhotoTaken: errand_.putBagDown(world_, player_); break;
             case Event::Delivered:
-                if (driver_.offer().note().handoff == hotbox::Handoff::HandItToMe)
+                if (hotbox::inPerson(driver_.offer().note().handoff))
                     hudSubtitle((std::string(driver_.offer().who().name) + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
             case Event::TooFar: buzz_.say("You're not there yet. Go to the marker."); break;
-            case Event::NotOnFoot: buzz_.say("Get out and walk this part"); break;
-            case Event::StillCooking: buzz_.say("The kitchen is still working on it"); break;
-            case Event::PhotoFirst: buzz_.say("Take a photo of the order first"); break;
-            case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet"); break;
+            case Event::NotOnFoot: buzz_.say("Get out and walk this part."); break;
+            case Event::StillCooking: buzz_.say("The kitchen is still working on it."); break;
+            case Event::PhotoFirst: buzz_.say("Take a photo of the order first."); break;
+            case Event::TakeBagFirst: buzz_.say("Pick up the bag from the table first."); break;
+            case Event::PutBagDownFirst: buzz_.say("Put the order down at the front door first."); break;
+            case Event::HandBagFirst: buzz_.say("Hand the order to the customer first."); break;
+            case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet."); break;
             case Event::PaidOutToday: buzz_.say("You used Fast Pay today. Try again tomorrow."); break;
             case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. You are offline."); break;
             case Event::NoStoresNear: buzz_.say("No restaurants nearby. Drive towards town."); break;
             case Event::WentOnline:
             case Event::OfferDeclined:
             case Event::PickedUp:
+            case Event::PhotoTaken:
             case Event::ReachedDoor:
             case Event::Unassigned:
             case Event::WentOffline: break;

@@ -151,16 +151,16 @@ private:
         text(Text::OfferTrip) = miles(o.miles) + "  -  " + plural(items, "item", "items");
         text(Text::OfferStore) = o.shop().name;
         text(Text::OfferItems) = "Pickup, " + plural(items, "item", "items");
-        text(Text::OfferDropoff) = atDoor() ? "Leave it at the door" : "Hand it to the customer";
+        text(Text::OfferDropoff) = handoffWords();
         text(Text::OfferDeadline) = "Deliver by " + clock(around_.dueMinute);
 
         text(Text::Customer) = o.who().name;
         text(Text::ItemCount) = plural(items, "item", "items");
         text(Text::StoreName) = o.shop().name;
         text(Text::StorePlace) = around_.storeStreet.empty() ? "See the map" : around_.storeStreet;
-        text(Text::DoorPlace) = around_.doorStreet.empty() ? "See the map" : std::to_string(o.houseNumber) + " " + around_.doorStreet;
+        text(Text::DoorPlace) = around_.doorStreet.empty() ? "See the map" : o.onCorner() ? around_.doorStreet : std::to_string(o.houseNumber) + " " + around_.doorStreet;
         text(Text::StoreTip) = "Go in and show the order. Keep it upright on the way: bumps cost you stars.";
-        text(Text::Handoff) = atDoor() ? "Leave it at the door" : "Hand it to the customer";
+        text(Text::Handoff) = handoffWords();
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
         text(Text::PhotoHint) = "Show where you left it";
 
@@ -232,7 +232,8 @@ private:
         view_.on(Switch::Shaken) = driver_.condition() < 0.8;
     }
 
-    bool atDoor() const { return driver_.offer().note().handoff == Handoff::LeaveAtDoor; }
+    bool atDoor() const { return !inPerson(driver_.offer().note().handoff); }
+    std::string handoffWords() const { return atDoor() ? "Leave it at the door" : driver_.offer().onCorner() ? "Meet them on the corner" : "Hand it to the customer"; }
     bool there(float reach) const {
         Point target;
         return driver_.target(target) && flatDistance(world_.player, target) <= reach;

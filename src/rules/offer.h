@@ -32,6 +32,7 @@ inline double averageWaitSeconds(Demand demand) {
 struct Offer {
     int merchant = 0, customer = 0, instruction = 0;
     Point store, door;
+    float facing = 0;          // the way the customer looks when they stand at the door
     int houseNumber = 0;
     std::vector<int> dishes;
     float miles = 0;           // from the driver by the store to the customer
@@ -42,6 +43,7 @@ struct Offer {
     const Merchant& shop() const { return kMerchants[merchant]; }
     const Customer& who() const { return kCustomers[customer]; }
     const Instruction& note() const { return kInstructions[instruction]; }
+    bool onCorner() const { return note().handoff == Handoff::MeetOutside; }
     int total() const { return basePay + peakPay + tip; }
     // The app hides part of a big tip and says the total may be higher.
     static constexpr int kShownTip = 600;
@@ -70,13 +72,28 @@ inline std::vector<int> storesNear(Point player) {
     return stores;
 }
 
-inline std::vector<int> doorsNear(Point store) {
-    std::vector<int> doors;
-    for (int i = 0; i < kAddressCount; i++) {
-        const float away = flatDistance(store, kAddresses[i]);
-        if (away > kNearestDoor && away < kFarthestDoor) doors.push_back(i);
-    }
+inline bool isWithinDelivery(Point store, Point to) {
+    const float away = flatDistance(store, to);
+    return away > kNearestDoor && away < kFarthestDoor;
+}
+inline std::vector<Address> doorsNear(Point store) {
+    std::vector<Address> doors;
+    for (const Address& door : kAddresses)
+        if (isWithinDelivery(store, door.at)) doors.push_back(door);
     return doors;
+}
+inline std::vector<Address> cornersNear(Point store) {
+    std::vector<Address> corners;
+    for (const Point& corner : kCorners)
+        if (isWithinDelivery(store, corner)) corners.push_back({corner, 0});
+    return corners;
+}
+
+inline int pickInstruction(Random& random, bool corners, bool doors) {
+    for (;;) {
+        const int pick = random.below(kInstructionCount);
+        if (kInstructions[pick].handoff == Handoff::MeetOutside ? corners : doors) return pick;
+    }
 }
 
 // FALSE when no restaurant is near enough: the zone has no offers.
@@ -86,15 +103,17 @@ inline bool makeOffer(Random& random, Point player, int hour, Mode mode, Offer& 
     Offer offer;
     offer.merchant = stores[random.below(static_cast<int>(stores.size()))];
     offer.store = offer.shop().at;
-    const std::vector<int> doors = doorsNear(offer.store);
-    if (doors.empty()) return false;
+    const std::vector<Address> doors = doorsNear(offer.store), corners = cornersNear(offer.store);
+    if (doors.empty() && corners.empty()) return false;
+    offer.instruction = pickInstruction(random, !corners.empty(), !doors.empty());
+    const std::vector<Address>& places = offer.onCorner() ? corners : doors;
     // Most orders come from close by: the nearer of two picks.
-    const Point first = kAddresses[doors[random.below(static_cast<int>(doors.size()))]];
-    const Point second = kAddresses[doors[random.below(static_cast<int>(doors.size()))]];
-    offer.door = flatDistance(offer.store, first) < flatDistance(offer.store, second) ? first : second;
+    const Address first = places[random.below(static_cast<int>(places.size()))];
+    const Address second = places[random.below(static_cast<int>(places.size()))];
+    const Address& place = flatDistance(offer.store, first.at) < flatDistance(offer.store, second.at) ? first : second;
+    offer.door = place.at, offer.facing = place.facing;
     offer.houseNumber = houseNumber(offer.door);
     offer.customer = random.below(kCustomerCount);
-    offer.instruction = random.below(kInstructionCount);
     for (int left = random.between(1, 4), dish = random.below(kDishesPerMenu); left > 0; left--, dish = (dish + 1) % kDishesPerMenu)
         offer.dishes.push_back(dish);
     offer.miles = streetMiles(player, offer.store) + streetMiles(offer.store, offer.door);

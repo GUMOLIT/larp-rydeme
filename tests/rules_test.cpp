@@ -1,3 +1,4 @@
+#include "../src/objective.h"
 #include "../src/rules/driver.h"
 #include "check.h"
 
@@ -230,6 +231,105 @@ TEST("a saved record comes back, a damaged one does not") {
     Record kept;
     kept.lifetime = 3;
     CHECK(!load(text.substr(0, text.size() / 2), kept) && !load("", kept) && kept.lifetime == 3);
+}
+
+TEST("reaching the marker is arriving, and the line on screen says what comes next") {
+    Player p;
+    CHECK(objective(p.driver, p.world).empty());
+    p.start(), p.waitForOffer();
+    CHECK(objective(p.driver, p.world).empty());
+    p.press(Action::Accept);
+    const std::string store = p.driver.offer().shop().name, customer = p.driver.offer().who().name;
+    CHECK(objective(p.driver, p.world) == "Go to " + store + " and pick up the order");
+    p.goToTarget(), p.world.player.x += Driver::kMarkerReach + 5, p.pass(1);
+    CHECK(p.driver.stage() == Page::ToStore);
+    p.world.onFoot = false, p.goToTarget(), p.pass(0.25);
+    CHECK(p.driver.stage() == Page::AtStore);
+    CHECK(objective(p.driver, p.world) == "Wait for the kitchen at " + store);
+    p.pass(30);
+    CHECK(objective(p.driver, p.world) == "Get out and pick up the order");
+    p.world.onFoot = true;
+    CHECK(objective(p.driver, p.world) == "Confirm the pickup on your phone");
+    p.world.player.x += 60, p.press(Action::ConfirmPickup);
+    CHECK(objective(p.driver, p.world) == (p.driver.offer().onCorner() ? "Meet " + customer + " on the corner" : "Take the order to " + customer));
+    p.goToTarget(), p.pass(0.25);
+    CHECK(p.driver.stage() == Page::AtCustomer);
+    if (p.driver.offer().note().handoff == Handoff::LeaveAtDoor) {
+        CHECK(objective(p.driver, p.world) == "Take a photo of the order with the Hotbox app");
+        p.press(Action::TakePhoto);
+        CHECK(objective(p.driver, p.world) == "Complete the delivery on your phone");
+    } else {
+        CHECK(objective(p.driver, p.world) == "Complete the delivery on your phone");
+    }
+    p.press(Action::CompleteDelivery);
+    CHECK(objective(p.driver, p.world).empty());
+}
+
+namespace {
+// Goes online until an order comes with WANTED as its way of handing over, and takes it to the restaurant.
+Player atTheTable(Handoff wanted) {
+    for (uint64_t seed = 1;; seed++) {
+        Player p(seed);
+        p.start(), p.waitForOffer();
+        if (p.driver.page() != Page::Offer || p.driver.offer().note().handoff != wanted) continue;
+        p.press(Action::Accept), p.goToTarget(), p.pass(40);
+        return p;
+    }
+}
+}  // namespace
+
+TEST("the order is picked up by taking the bag") {
+    Player p = atTheTable(Handoff::LeaveAtDoor);
+    p.world.bag = Bag::Waiting;
+    CHECK(p.driver.stage() == Page::AtStore && p.driver.orderReady());
+    CHECK(objective(p.driver, p.world) == "Pick up the order");
+    p.press(Action::ConfirmPickup);
+    CHECK(p.saw(Event::TakeBagFirst) && p.driver.stage() == Page::AtStore);
+    p.world.bag = Bag::InHand, p.pass(1);
+    CHECK(p.saw(Event::PickedUp) && p.driver.stage() == Page::ToCustomer);
+}
+
+TEST("an order for the door is left there before the photo") {
+    Player p = atTheTable(Handoff::LeaveAtDoor);
+    p.world.bag = Bag::InHand, p.pass(1), p.goToTarget(), p.pass(1);
+    CHECK(p.driver.stage() == Page::AtCustomer);
+    CHECK(objective(p.driver, p.world) == "Put the order down at the front door");
+    p.press(Action::TakePhoto);
+    CHECK(p.saw(Event::PutBagDownFirst) && !p.driver.photoTaken());
+    p.world.bag = Bag::InTrunk;
+    CHECK(objective(p.driver, p.world) == "Get the order out of the trunk");
+    p.world.bag = Bag::OnGround, p.press(Action::TakePhoto);
+    CHECK(!p.driver.photoTaken());
+    p.world.bag = Bag::AtDoor, p.press(Action::TakePhoto);
+    CHECK(p.driver.photoTaken());
+    p.press(Action::CompleteDelivery);
+    CHECK(p.driver.page() == Page::Paid);
+}
+
+TEST("a customer on the corner gets the bag in their hands") {
+    Player p = atTheTable(Handoff::MeetOutside);
+    CHECK(p.driver.offer().onCorner());
+    p.world.bag = Bag::InHand, p.pass(1);
+    CHECK(objective(p.driver, p.world).find("on the corner") != std::string::npos);
+    p.goToTarget(), p.pass(1);
+    p.press(Action::CompleteDelivery);
+    CHECK(p.saw(Event::HandBagFirst) && p.driver.stage() == Page::AtCustomer);
+    p.world.bag = Bag::Given, p.press(Action::CompleteDelivery);
+    CHECK(p.driver.page() == Page::Paid);
+}
+
+TEST("every restaurant delivers to front doors, and corners are only for people who are out") {
+    for (const Merchant& shop : kMerchants) CHECK(!doorsNear(shop.at).empty());
+    Random random(3);
+    int corners = 0, doors = 0;
+    for (int i = 0; i < 400; i++) {
+        Offer offer;
+        if (!makeOffer(random, kWigwam, 12, Mode::ByOffer, offer)) continue;
+        const bool isCorner = std::any_of(std::begin(kCorners), std::end(kCorners), [&](Point c) { return flatDistance(c, offer.door) < 0.1f; });
+        CHECK(isCorner == offer.onCorner());
+        (isCorner ? corners : doors)++;
+    }
+    CHECK(corners > 60 && doors > 200);
 }
 
 int main() { return runTests(); }

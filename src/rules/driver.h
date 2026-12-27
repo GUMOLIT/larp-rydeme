@@ -21,9 +21,13 @@ enum class Action {
 
 enum class Event {
     WentOnline, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, PickedUp, ReachedDoor, PhotoTaken,
-    Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, NothingToPayOut, PaidOutToday, RemovedFromByTime,
+    Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, TakeBagFirst, PutBagDownFirst, HandBagFirst,
+    NothingToPayOut, PaidOutToday, RemovedFromByTime,
     WentOffline, NoStoresNear,
 };
+
+// Where the bag of the order is. Unknown: there is no bag in the world, and the app takes the driver's word for it.
+enum class Bag { Unknown, Waiting, InHand, InTrunk, OnGround, AtDoor, Given };
 
 struct World {
     double seconds = 0;  // of play, not of the game's clock
@@ -31,6 +35,7 @@ struct World {
     int day = 0;
     Point player;
     bool onFoot = true;
+    Bag bag = Bag::Unknown;
 };
 
 struct Shift {
@@ -51,6 +56,7 @@ class Driver {
 public:
     static constexpr double kOfferSeconds = 45;
     static constexpr float kStoreReach = 45, kDoorReach = 30;
+    static constexpr float kMarkerReach = 9;  // who stands on the marker has arrived
     static constexpr int kFastPayFee = 199;
 
     explicit Driver(uint64_t seed) : random_(seed) {}
@@ -59,6 +65,8 @@ public:
     double waitFactor = 1;  // of the time between offers
 
     Page page() const { return overlay_ != kNoOverlay ? static_cast<Page>(overlay_) : stage_; }
+    // Where the order is, whatever question a page asks on top of it.
+    Page stage() const { return stage_; }
     bool online() const { return stage_ != Page::Home && stage_ != Page::ChooseMode && stage_ != Page::Ended; }
     bool hasOrder() const {
         return stage_ == Page::ToStore || stage_ == Page::AtStore || stage_ == Page::ToCustomer || stage_ == Page::AtCustomer;
@@ -98,6 +106,9 @@ public:
         if (stage_ == Page::Looking && world.seconds >= nextOfferAt_) receiveOffer(world);
         else if (stage_ == Page::Offer && world.seconds >= offerEnds_) refuse(world, Event::OfferExpired);
         else if (stage_ == Page::AtStore && !ready_ && world.seconds >= readyAt_) ready_ = true, tell(Event::OrderReady);
+        else if (stage_ == Page::AtStore && ready_ && world.bag == Bag::InHand) pickUp(world);
+        else if (stage_ == Page::ToStore && flatDistance(world.player, offer_.store) < kMarkerReach) arriveAtStore(world);
+        else if (stage_ == Page::ToCustomer && flatDistance(world.player, offer_.door) < kMarkerReach) arriveAtDoor(world);
     }
 
     void press(Action action, const World& world) {
@@ -109,7 +120,7 @@ public:
             case Action::ByTime: start(Mode::ByTime, world); break;
             case Action::OpenEarnings: overlay(Page::Earnings, stage_ == Page::Home || stage_ == Page::Looking || stage_ == Page::Paused); break;
             case Action::OpenRatings: overlay(Page::Ratings, stage_ == Page::Home || stage_ == Page::Looking || stage_ == Page::Paused); break;
-            case Action::Accept: accept(world); break;
+            case Action::Accept: accept(); break;
             case Action::Decline: overlay(Page::ConfirmDecline, stage_ == Page::Offer); break;
             case Action::ReallyDecline:
                 if (stage_ == Page::Offer) refuse(world, Event::OfferDeclined);
@@ -195,7 +206,7 @@ private:
         tell(Event::OfferArrived);
     }
 
-    void accept(const World& world) {
+    void accept() {
         if (stage_ != Page::Offer) return;
         overlay_ = kNoOverlay;
         record.accepted.add(1);
@@ -235,6 +246,7 @@ private:
         if (stage_ != Page::AtStore) return;
         if (!world.onFoot) return tell(Event::NotOnFoot);
         if (!ready_) return tell(Event::StillCooking);
+        if (world.bag == Bag::Waiting) return tell(Event::TakeBagFirst);
         stage_ = Page::ToCustomer;
         tell(Event::PickedUp);
     }
@@ -247,9 +259,10 @@ private:
     }
 
     void takePhoto(const World& world) {
-        if (stage_ != Page::AtCustomer || offer_.note().handoff != Handoff::LeaveAtDoor || photo_) return;
+        if (stage_ != Page::AtCustomer || inPerson(offer_.note().handoff) || photo_) return;
         if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
         if (!world.onFoot) return tell(Event::NotOnFoot);
+        if (world.bag != Bag::Unknown && world.bag != Bag::AtDoor) return tell(Event::PutBagDownFirst);
         photo_ = true;
         tell(Event::PhotoTaken);
     }
@@ -258,7 +271,8 @@ private:
         if (stage_ != Page::AtCustomer) return;
         if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
         if (!world.onFoot) return tell(Event::NotOnFoot);
-        if (offer_.note().handoff == Handoff::LeaveAtDoor && !photo_) return tell(Event::PhotoFirst);
+        if (!inPerson(offer_.note().handoff) && !photo_) return tell(Event::PhotoFirst);
+        if (inPerson(offer_.note().handoff) && world.bag != Bag::Unknown && world.bag != Bag::Given) return tell(Event::HandBagFirst);
         receipt_ = {offer_.basePay, offer_.peakPay, offer_.tip, 5, world.seconds <= dueAt_, {}};
         receipt_.stars = starsFor(world.seconds - dueAt_);
         receipt_.review = kReviews[receipt_.stars - 1][random_.below(3)];

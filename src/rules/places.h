@@ -37,7 +37,6 @@ inline constexpr Merchant kMerchants[] = {
     {"Wigwam", Food::Burgers, {-1626, -497, 4}},
     {"Taco Bomb", Food::Tacos, {-152, -91, 2}},
     {"Taco Bomb", Food::Tacos, {-631, -1291, 2}},
-    {"Taco Bomb", Food::Tacos, {-5409, 1162, 58}},
     {"Taco Bomb", Food::Tacos, {-5228, -3469, 8}},
     {"Frank's Waffles", Food::Waffles, {-1398, 6435, 41}},
     {"Vintage Waffles", Food::Waffles, {-6175, 4530, 14}},
@@ -54,10 +53,20 @@ inline constexpr Merchant kMerchants[] = {
 };
 inline constexpr int kMerchantCount = static_cast<int>(sizeof(kMerchants) / sizeof(kMerchants[0]));
 
-// Front yards with a mailbox.
-inline constexpr Point kAddresses[] = {
+// Front doors: the place on the step, and the way someone looks who comes out of the door.
+struct Address {
+    Point at;
+    float facing;
+};
+inline constexpr Address kAddresses[] = {
 #include "addresses.inc"
 };
 inline constexpr int kAddressCount = static_cast<int>(sizeof(kAddresses) / sizeof(kAddresses[0]));
+
+// Street corners and bus stops, for people who are out.
+inline constexpr Point kCorners[] = {
+#include "corners.inc"
+};
+inline constexpr int kCornerCount = static_cast<int>(sizeof(kCorners) / sizeof(kCorners[0]));
 
 }  // namespace hotbox
