@@ -28,6 +28,7 @@ public:
     hotbox::Bag look(Ped player) {
         if (!exists()) return forget(), hotbox::Bag::Unknown;
         if (where_ == hotbox::Bag::Given) return where_;
+        if (where_ == hotbox::Bag::InTrunk) takeOver(PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player));
         if (isHeldBy(player)) where_ = hotbox::Bag::InHand;
         else if (where_ != hotbox::Bag::Waiting) where_ = isInCar() ? hotbox::Bag::InTrunk : hotbox::Bag::OnGround;
         return where_;
@@ -66,6 +67,7 @@ public:
 
 private:
     static constexpr const char* kModel = "prop_am_con_bag_player_store_01a";
+    static constexpr uint32_t kFromTrunk = 0x15fbf1ce;  // the model of a "Grocery Bag" that a trunk hands out
     static constexpr wchar_t kKept[] = L"LARPHOTBOX_BAG";
     static constexpr Hash kUnderTheArm = 390585735;  // how the game's own grocery bags are carried
     static constexpr Hash kLeftArm = static_cast<Hash>(-914080701);
@@ -75,12 +77,26 @@ private:
             TASK::_REQUEST_CARRIABLE_CONFIG(kUnderTheArm, bag_);
             if (!TASK::_HAS_REQUESTED_CARRIABLE_CONFIG_LOADED(kUnderTheArm, bag_)) continue;
             TASK::TASK_CARRIABLE(bag_, kUnderTheArm, {}, 0, 0);
-            constexpr uint32_t kLabel = names::joaat("larphotbox_bag");
-            textLabelSet(kLabel, "Hotbox Order");
-            for (int kind = 0; kind < 8; kind++) ENTITY::VI_SET_ENTITY_INTERACTION_PROMPT_LABEL(bag_, kind, kLabel);
+            nameIt();
             return true;
         }
         return false;
+    }
+
+    // A trunk keeps bags as items of its own: it hands out a new bag, and ours still lies inside.
+    void takeOver(Entity held) {
+        if (!held.valid() || held == bag_ || !ENTITY::DOES_ENTITY_EXIST(held) || static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(held)) != kFromTrunk) return;
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(held, TRUE, TRUE);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&bag_));
+        bag_ = held;
+        nameIt();
+        remember(bag_);
+    }
+
+    void nameIt() const {
+        constexpr uint32_t kLabel = names::joaat("larphotbox_bag");
+        textLabelSet(kLabel, "Hotbox Order");
+        for (int kind = 0; kind < 8; kind++) ENTITY::VI_SET_ENTITY_INTERACTION_PROMPT_LABEL(bag_, kind, kLabel);
     }
 
     bool isHeldBy(Ped person) const { return PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(person) == bag_; }
