@@ -21,7 +21,7 @@ enum class Action {
 
 enum class Event {
     DashStarted, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, PickedUp, ReachedDoor, PhotoTaken,
-    Delivered, Unassigned, Deposited, TooFar, StillCooking, PhotoFirst, NothingToPayOut, PaidOutToday, RemovedFromByTime,
+    Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, NothingToPayOut, PaidOutToday, RemovedFromByTime,
     DashEnded, NoStoresNear,
 };
 
@@ -30,6 +30,7 @@ struct World {
     int hour = 12;
     int day = 0;
     Point player;
+    bool onFoot = true;
 };
 
 struct Shift {
@@ -118,7 +119,7 @@ public:
             case Action::KeepOrder:
             case Action::Back: back(); break;
             case Action::ArrivedAtStore: arriveAtStore(world); break;
-            case Action::ConfirmPickup: pickUp(); break;
+            case Action::ConfirmPickup: pickUp(world); break;
             case Action::ArrivedAtCustomer: arriveAtDoor(world); break;
             case Action::TakePhoto: takePhoto(world); break;
             case Action::CompleteDelivery: deliver(world); break;
@@ -229,8 +230,9 @@ private:
         readyAt_ = world.seconds + (waiting ? random_.between(6.0, 24.0) : 1.5);
     }
 
-    void pickUp() {
+    void pickUp(const World& world) {
         if (stage_ != Page::AtStore) return;
+        if (!world.onFoot) return tell(Event::NotOnFoot);
         if (!ready_) return tell(Event::StillCooking);
         stage_ = Page::ToCustomer;
         tell(Event::PickedUp);
@@ -246,6 +248,7 @@ private:
     void takePhoto(const World& world) {
         if (stage_ != Page::AtCustomer || offer_.note().handoff != Handoff::LeaveAtDoor || photo_) return;
         if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
+        if (!world.onFoot) return tell(Event::NotOnFoot);
         photo_ = true;
         tell(Event::PhotoTaken);
     }
@@ -253,6 +256,7 @@ private:
     void deliver(const World& world) {
         if (stage_ != Page::AtCustomer) return;
         if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
+        if (!world.onFoot) return tell(Event::NotOnFoot);
         if (offer_.note().handoff == Handoff::LeaveAtDoor && !photo_) return tell(Event::PhotoFirst);
         receipt_ = {offer_.basePay, offer_.peakPay, offer_.tip, 5, world.seconds <= dueAt_, {}};
         receipt_.stars = starsFor(world.seconds - dueAt_);

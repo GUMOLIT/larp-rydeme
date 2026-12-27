@@ -30,8 +30,7 @@ public:
         const Leg leg = dash.hasFood() ? Leg::Door : dash.hasOrder() ? Leg::Store : Leg::None;
         if (leg != leg_) begin(leg, dash);
         if (leg != Leg::None) findPlace(dash, world);
-        const bool onFoot = !PED::IS_PED_IN_ANY_VEHICLE(player, FALSE, FALSE, FALSE);
-        carry(dash, player, leg == Leg::Door && onFoot && !bagIsDown_);
+        carry(dash, player, leg == Leg::Door && world.onFoot && !bagIsDown_);
         if (leg == Leg::Door) meet(dash, world, player);
         tidyUp(world);
     }
@@ -54,12 +53,6 @@ public:
         bagIsDown_ = true;
     }
 
-    void handOver(const dasher::World& world) {
-        remove(bag_);
-        bagIsDown_ = true;
-        customerDoneAt_ = world.seconds;
-    }
-
 private:
     enum class Leg { None, Store, Door };
     static constexpr float kLookFrom = 140;    // the ground this near is loaded
@@ -76,7 +69,7 @@ private:
         leg_ = leg;
         placed_ = false;
         bagIsDown_ = false;
-        customerDoneAt_ = -1;
+        bagRefused_ = false;
         nextLookAt_ = 0;
         dasher::Point target;
         if (!dash.target(target)) return;
@@ -184,7 +177,7 @@ private:
     Leg leg_ = Leg::None;
     int marker_ = 0;
     bool placed_ = false, bagIsDown_ = false, bagRefused_ = false, customerRefused_ = false;
-    double nextLookAt_ = 0, nextTurnAt_ = 0, customerDoneAt_ = -1, leftAt_ = 0;
+    double nextLookAt_ = 0, nextTurnAt_ = 0, leftAt_ = 0;
     Object bag_, left_;
     Ped customer_;
 };

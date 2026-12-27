@@ -89,6 +89,18 @@ TEST("arriving takes being there") {
     CHECK(p.dash.page() == Page::ToStore && p.saw(Event::TooFar));
 }
 
+TEST("food is picked up and handed over on foot") {
+    Player p;
+    p.start(), p.waitForOffer(), p.press(Action::Accept), p.goToTarget(), p.press(Action::ArrivedAtStore), p.pass(30);
+    p.world.onFoot = false, p.press(Action::ConfirmPickup);
+    CHECK(p.dash.page() == Page::AtStore && p.saw(Event::NotOnFoot));
+    p.world.onFoot = true, p.press(Action::ConfirmPickup), p.goToTarget(), p.press(Action::ArrivedAtCustomer);
+    p.world.onFoot = false, p.press(Action::TakePhoto), p.press(Action::CompleteDelivery);
+    CHECK(p.dash.page() == Page::AtCustomer);
+    p.world.onFoot = true, p.press(Action::TakePhoto), p.press(Action::CompleteDelivery);
+    CHECK(p.dash.page() == Page::Paid);
+}
+
 TEST("an order that is still cooking cannot be picked up") {
     Player p;
     p.start(), p.waitForOffer(), p.press(Action::Accept), p.goToTarget(), p.press(Action::ArrivedAtStore), p.press(Action::ConfirmPickup);

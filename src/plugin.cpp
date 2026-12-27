@@ -80,6 +80,7 @@ private:
         if (!player_.valid() || !ENTITY::DOES_ENTITY_EXIST(player_) || CAM::IS_SCREEN_FADED_OUT()) return false;
         world_.seconds = now_;
         world_.player = Errand::point(ENTITY::GET_ENTITY_COORDS(player_, TRUE));
+        world_.onFoot = !PED::IS_PED_IN_ANY_VEHICLE(player_, FALSE, FALSE, FALSE);
         around_.hour = world_.hour = CLOCK::GET_CLOCK_HOURS();
         around_.minute = CLOCK::GET_CLOCK_MINUTES();
         around_.secondsPerGameMinute = std::max(0.1, CLOCK::GET_MILLISECONDS_PER_GAME_MINUTE() / 1000.0);
@@ -97,8 +98,7 @@ private:
     }
 
     dasher::Jolts::Ride ride() const {
-        const bool driving = PED::IS_PED_IN_ANY_VEHICLE(player_, FALSE, FALSE, FALSE) != FALSE;
-        return {now_, ENTITY::GET_ENTITY_SPEED(player_), driving, PED::IS_PED_RAGDOLL(player_) != FALSE, ENTITY::IS_ENTITY_IN_WATER(player_) != FALSE};
+        return {now_, ENTITY::GET_ENTITY_SPEED(player_), !world_.onFoot, PED::IS_PED_RAGDOLL(player_) != FALSE, ENTITY::IS_ENTITY_IN_WATER(player_) != FALSE};
     }
 
     void answer(phone::Press press) {
@@ -128,10 +128,12 @@ private:
                 break;
             case Event::PhotoTaken: errand_.putBagDown(world_, player_); break;
             case Event::Delivered:
-                if (dash_.offer().note().handoff == dasher::Handoff::HandItToMe) errand_.handOver(world_);
+                if (dash_.offer().note().handoff == dasher::Handoff::HandItToMe)
+                    hudSubtitle((std::string(dash_.offer().who().name) + ": " + thanks(dash_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
             case Event::TooFar: buzz_.say("You're not there yet. Go to the marker."); break;
+            case Event::NotOnFoot: buzz_.say("Get out and walk this part"); break;
             case Event::StillCooking: buzz_.say("The kitchen is still working on it"); break;
             case Event::PhotoFirst: buzz_.say("Take a photo of the order first"); break;
             case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet"); break;
@@ -146,6 +148,10 @@ private:
             case Event::DashEnded: break;
         }
         if (!file_.save(dash_.record)) log("The record could not be saved.");
+    }
+
+    static const char* thanks(int stars) {
+        return stars >= 5 ? "Perfect, thank you! Have a good one." : stars == 4 ? "Thanks. Drive safe." : stars == 3 ? "Oh. There you are." : "I hope that's not mine.";
     }
 
     void payOut() {
