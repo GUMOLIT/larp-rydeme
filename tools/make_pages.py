@@ -68,5 +68,7 @@ if __name__ == "__main__":
     screen = dasher.screen()  # building it collects the names
     write_if_new(out / "pages.h", names_header())
     write_if_new(out / "pages_data.h", bytes_header(screen))
+    icon = (HERE.parent / "assets" / "icon.bc7").read_bytes()
+    write_if_new(out / "icon_data.h", "\n".join([*HEADER, data("kIcon", icon), "}  // namespace pages", ""]))
     names = kit.names
     print(f"{len(dasher.PAGES)} pages, {len(names.texts)} texts, {len(names.switches)} switches, {len(names.numbers)} numbers")

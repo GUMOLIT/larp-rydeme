@@ -3,6 +3,7 @@
 
 #include <string>
 
+#include "build/icon_data.h"
 #include "game/buzz.h"
 #include "game/errand.h"
 #include "game/layout_hook.h"
@@ -39,7 +40,7 @@ public:
     }
 
     bool begin() {
-        if (!phone_watch::begin() || !phoneAppAdd(phone::kAppId, names::name64("app_icon_default"))) return false;
+        if (!phone_watch::begin() || !phoneAppAdd(phone::kAppId, names::name64(icon()))) return false;
         publisher_.begin();
         return true;
     }
@@ -60,6 +61,14 @@ public:
     }
 
 private:
+    // The game ships an icon for a dating app that its phone doesn't have. Ours takes its place as it is read.
+    static const char* icon() {
+        constexpr uint64_t kOffset = 0x20c41c00;
+        constexpr uint32_t kStoredSize = 11799;
+        const bool swapped = textureSwapAdd("ttdb_ui.ttpf", kOffset, kStoredSize, sizeof(pages::kIcon), pages::kIcon) > 0;
+        return swapped ? "app_icon_dating" : "app_icon_default";
+    }
+
     // FALSE while there is no player to speak of: loading, or a black screen.
     bool measure() {
         const int timer = MISC::GET_GAME_TIMER();
