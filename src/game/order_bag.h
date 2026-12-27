@@ -28,7 +28,7 @@ public:
     hotbox::Bag look(Ped player) {
         if (!exists()) return forget(), hotbox::Bag::Unknown;
         if (where_ == hotbox::Bag::Given) return where_;
-        if (where_ == hotbox::Bag::InTrunk) takeOver(PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player));
+        if (where_ != hotbox::Bag::Waiting) takeOver(PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player));
         if (isHeldBy(player)) where_ = hotbox::Bag::InHand;
         else if (where_ != hotbox::Bag::Waiting) where_ = isInCar() ? hotbox::Bag::InTrunk : hotbox::Bag::OnGround;
         return where_;
@@ -83,7 +83,7 @@ private:
         return false;
     }
 
-    // A trunk keeps bags as items of its own: it hands out a new bag, and ours still lies inside.
+    // A trunk keeps bags as items of its own: it hands out a new bag, and ours still lies inside or fell out on the way.
     void takeOver(Entity held) {
         if (!held.valid() || held == bag_ || !ENTITY::DOES_ENTITY_EXIST(held) || static_cast<uint32_t>(ENTITY::GET_ENTITY_MODEL(held)) != kFromTrunk) return;
         ENTITY::SET_ENTITY_AS_MISSION_ENTITY(held, TRUE, TRUE);
