@@ -32,14 +32,18 @@ def data(name, content):
     return f"inline constexpr unsigned char {name}[] = {{\n{body}}};\n"
 
 
-def header():
-    screen, flow_file = rbf.to_bytes(dasher.screen()), rbf.to_bytes(flow.flow())
+HEADER = ["// Written by tools/make_pages.py from pages/. Do not edit.", "#pragma once", "namespace pages {"]
+
+
+def bytes_header(screen):
+    return "\n".join([*HEADER, data("kScreen", rbf.to_bytes(screen)), data("kFlow", rbf.to_bytes(flow.flow())), "}  // namespace pages", ""])
+
+
+def names_header():
     pages = [camel(make.__name__) for make in dasher.PAGES]
     names = kit.names
     return "\n".join([
-        "// Written by tools/make_pages.py from pages/. Do not edit.",
-        "#pragma once",
-        "namespace pages {",
+        *HEADER,
         enum("Text", names.texts),
         enum("Number", names.numbers),
         enum("Switch", names.switches),
@@ -48,18 +52,21 @@ def header():
         f"inline constexpr int kShownCount = {len(pages)};",
         f"inline constexpr int kButtons = {dasher.BUTTONS};",
         f"inline constexpr int kButtonsOn[] = {{{', '.join(str(dasher.BUTTONS_ON[make.__name__]) for make in dasher.PAGES)}}};",
-        data("kScreen", screen),
-        data("kFlow", flow_file),
         "}  // namespace pages",
         "",
     ])
 
 
+def write_if_new(path, text):
+    if not path.exists() or path.read_text() != text:
+        path.write_text(text)
+
+
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
-    out.parent.mkdir(parents=True, exist_ok=True)
-    text = header()
-    if not out.exists() or out.read_text() != text:
-        out.write_text(text)
+    out.mkdir(parents=True, exist_ok=True)
+    screen = dasher.screen()  # building it collects the names
+    write_if_new(out / "pages.h", names_header())
+    write_if_new(out / "pages_data.h", bytes_header(screen))
     names = kit.names
     print(f"{len(dasher.PAGES)} pages, {len(names.texts)} texts, {len(names.switches)} switches, {len(names.numbers)} numbers")

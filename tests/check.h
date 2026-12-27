@@ -22,10 +22,10 @@ struct Register {
     static void JOIN(test, __LINE__)(); \
     static Register JOIN(registered, __LINE__)(name, JOIN(test, __LINE__)); \
     static void JOIN(test, __LINE__)()
-#define CHECK(what) \
-    do { \
-        if (!(what)) failures++, std::printf("  %s:%d: %s\n", __FILE__, __LINE__, #what); \
-    } while (0)
+inline void check(bool held, const char* file, int line, const char* what) {
+    if (!held) failures++, std::printf("  %s:%d: %s\n", file, line, what);
+}
+#define CHECK(what) check(static_cast<bool>(what), __FILE__, __LINE__, #what)
 
 inline int runTests() {
     for (const Test& test : tests()) {

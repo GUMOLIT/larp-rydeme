@@ -1,0 +1,85 @@
+#include "../src/view.h"
+#include "check.h"
+
+using namespace dasher;
+
+namespace {
+View look(const Dash& dash, const World& world) {
+    static const Surroundings around{"Ocean Drive", "Flagler Street", "Washington Avenue", 23, 50, 2};
+    return paint(dash, world, around);
+}
+
+struct Walk {
+    Dash dash;
+    World world;
+    explicit Walk(uint64_t seed) : dash(seed) { world.player = {-1626, -497, 4}, world.hour = 18; }
+
+    // Presses the button with this action as a player would: only when the page shows it.
+    bool press(Action action) {
+        for (const Button& button : look(dash, world).buttons)
+            if (button.action == action) return dash.press(action, world), true;
+        return false;
+    }
+    void pass(double seconds) { world.seconds += seconds, dash.tick(world); }
+};
+}  // namespace
+
+TEST("money, clock and time read as people write them") {
+    CHECK(dollars(0) == "$0.00" && dollars(1205) == "$12.05" && dollars(120475) == "$1,204.75" && dollars(123456789) == "$1,234,567.89");
+    CHECK(wholeDollars(1200) == "$1,200");
+    CHECK(clock(0) == "12:00 AM" && clock(12 * 60 + 5) == "12:05 PM" && clock(1440 + 61) == "1:01 AM" && clock(-10) == "11:50 PM");
+    CHECK(countdown(44.2) == "0:45" && countdown(0) == "0:00");
+    CHECK(duration(59) == "0 min" && duration(3720) == "1 hr 2 min");
+    CHECK(plural(1, "item", "items") == "1 item" && plural(2, "item", "items") == "2 items");
+}
+
+TEST("every page has the buttons its layout has room for") {
+    for (uint64_t seed = 1; seed < 40; seed++) {
+        Walk w(seed);
+        const auto fits = [&] {
+            const View v = look(w.dash, w.world);
+            CHECK(static_cast<int>(v.buttons.size()) == pages::kButtonsOn[static_cast<int>(v.page)]);
+        };
+        fits(), w.press(Action::OpenEarnings), fits(), w.press(Action::Back), w.press(Action::OpenRatings), fits(), w.press(Action::Back);
+        CHECK(w.press(Action::Dash)), fits();
+        CHECK(w.press(Action::ByOffer)), fits();
+        CHECK(w.press(Action::Pause)), fits();
+        CHECK(w.press(Action::Resume)), w.pass(200), fits();
+        CHECK(w.press(Action::Decline)), fits();
+        CHECK(w.press(Action::KeepOffer)), CHECK(w.press(Action::Accept)), fits();
+        CHECK(w.press(Action::Unassign)), fits();
+        CHECK(w.press(Action::KeepOrder));
+        w.dash.target(w.world.player);
+        CHECK(w.press(Action::ArrivedAtStore)), fits(), w.pass(60);
+        CHECK(w.press(Action::ConfirmPickup)), fits();
+        w.dash.target(w.world.player);
+        CHECK(w.press(Action::ArrivedAtCustomer)), fits(), w.press(Action::TakePhoto), fits();
+        CHECK(w.press(Action::CompleteDelivery)), fits();
+        CHECK(w.press(Action::EndDash)), fits();
+        CHECK(w.press(Action::CloseSummary));
+        CHECK(w.dash.page() == Page::Home);
+    }
+}
+
+TEST("only one of the two Backs is on") {
+    Walk w(3);
+    CHECK(look(w.dash, w.world).on(pages::Switch::BackOutside) && !look(w.dash, w.world).on(pages::Switch::BackInside));
+    w.press(Action::OpenRatings);
+    CHECK(!look(w.dash, w.world).on(pages::Switch::BackOutside) && look(w.dash, w.world).on(pages::Switch::BackInside));
+}
+
+TEST("nothing a page can show is longer than a label holds") {
+    for (uint64_t seed = 1; seed < 200; seed++) {
+        Walk w(seed);
+        w.press(Action::Dash), w.press(seed % 2 ? Action::ByOffer : Action::ByTime), w.pass(200), w.press(Action::Accept);
+        for (const std::string& text : look(w.dash, w.world).texts) CHECK(text.size() < 200);
+    }
+}
+
+TEST("a deadline past midnight reads as the next morning") {
+    Walk w(5);
+    w.press(Action::Dash), w.press(Action::ByOffer), w.pass(200);
+    CHECK(look(w.dash, w.world).text(pages::Text::OfferDeadline).find("AM") != std::string::npos);
+}
+
+int main() { return runTests(); }
