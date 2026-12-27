@@ -5,6 +5,7 @@
 
 #include "sdk/inc/main.h"
 #include "sdk/inc/natives.h"
+#include "../rules/welcome.h"
 
 class Neighbours {
 public:
@@ -12,7 +13,7 @@ public:
         if (seconds < nextLookAt_) return;
         nextLookAt_ = seconds + 0.5;
         Entity around[32];
-        const int found = std::min(worldGetNear(VH_WORLD_PEDS, &door, kYard, around, 32), 32);
+        const int found = std::min(worldGetNear(VH_WORLD_PEDS, &door, hotbox::Welcome::kYard, around, 32), 32);
         for (int i = 0; i < found; i++) {
             const Ped who = around[i];
             if (who == courier || knows(who) || !PED::IS_PED_HUMAN(who) || PED::IS_PED_IN_COMBAT(who, courier) || PED::_GET_BLOCKING_OF_NON_TEMPORARY_EVENTS(who)) continue;
@@ -28,7 +29,6 @@ public:
     }
 
 private:
-    static constexpr float kYard = 25;
     bool knows(Ped who) const { return std::find(calm_.begin(), calm_.end(), who) != calm_.end(); }
 
     std::vector<Ped> calm_;

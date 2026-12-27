@@ -1,5 +1,6 @@
 #include "../src/objective.h"
 #include "../src/rules/driver.h"
+#include "../src/rules/welcome.h"
 #include "check.h"
 
 using namespace hotbox;
@@ -34,6 +35,27 @@ struct Player {
     }
 };
 }  // namespace
+
+TEST("a courier is welcome on the doorstep until they had time to leave") {
+    const Point door{100, 100, 0}, porch{101, 101, 0}, street{140, 100, 0};
+    Welcome welcome;
+    CHECK(!welcome.step({false, true, false, porch, 0}, door));
+    CHECK(!welcome.step({true, true, false, street, 1}, door));
+    CHECK(welcome.step({true, true, false, porch, 10}, door));
+    CHECK(welcome.step({true, true, false, porch, 200}, door));
+    CHECK(welcome.step({false, true, false, porch, 230}, {}) && welcome.door().x == door.x);
+    CHECK(!welcome.step({false, true, false, porch, 270}, {}));
+}
+
+TEST("a courier who left, drove off or fought is not welcome back without an order") {
+    const Point door{100, 100, 0}, porch{101, 101, 0}, street{140, 100, 0};
+    for (const Welcome::Moment end : {Welcome::Moment{false, true, false, street, 11}, {false, false, false, porch, 11}, {false, true, true, porch, 11}}) {
+        Welcome welcome;
+        CHECK(welcome.step({true, true, false, porch, 10}, door));
+        CHECK(!welcome.step(end, {}));
+        CHECK(!welcome.step({false, true, false, porch, 12}, {}));
+    }
+}
 
 TEST("a delivery from start to deposit") {
     Player p;

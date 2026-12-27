@@ -5,6 +5,7 @@
 #include "sdk/inc/natives.h"
 #include "../names.h"
 #include "../rules/driver.h"
+#include "../rules/welcome.h"
 #include "customer.h"
 #include "neighbours.h"
 #include "order_bag.h"
@@ -41,10 +42,10 @@ public:
         const Leg leg = driver.hasFood() ? Leg::Door : driver.hasOrder() ? Leg::Store : Leg::None;
         if (leg != leg_) begin(leg, driver);
         clearTable(world);
-        if (leg == Leg::None) return neighbours_.asUsual();
+        greetNeighbours(driver, world, player);
+        if (leg == Leg::None) return;
         findPlace(driver, world);
         if (leg == Leg::Door) followBag(driver, world), meet(driver, world, player);
-        greetNeighbours(driver, world, player);
     }
 
     void lead(const hotbox::Driver& driver) {
@@ -61,7 +62,6 @@ private:
     static constexpr float kCustomerFrom = 70;
     static constexpr float kTableHeight = 0.74f;
     static constexpr float kLeftBehind = 12;
-    static constexpr float kYard = 25;
 
     void begin(Leg leg, const hotbox::Driver& driver) {
         if (marker_) mapMarkerRemove(marker_), marker_ = 0;
@@ -159,9 +159,9 @@ private:
     }
 
     void greetNeighbours(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
-        const bool delivers = leg_ == Leg::Door && world.onFoot && flatDistance(world.player, driver.offer().door) < kYard &&
-                              !PED::IS_PED_IN_MELEE_COMBAT(player) && !PED::IS_PED_SHOOTING(player);
-        if (delivers) neighbours_.letIn(player, vec(driver.offer().door), world.seconds);
+        const bool fights = PED::IS_PED_IN_MELEE_COMBAT(player) || PED::IS_PED_SHOOTING(player);
+        if (welcome_.step({leg_ == Leg::Door, world.onFoot, fights, world.player, world.seconds}, driver.offer().door))
+            neighbours_.letIn(player, vec(welcome_.door()), world.seconds);
         else neighbours_.asUsual();
     }
 
@@ -179,6 +179,7 @@ private:
     OrderBag bag_;
     CustomerPed customer_;
     Neighbours neighbours_;
+    hotbox::Welcome welcome_;
     Object table_;
     hotbox::Point tableAt_;
     Prompt give_{"larphotbox_give", "Hand Over"};
