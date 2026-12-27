@@ -35,7 +35,7 @@ public:
             out << dasher::save(record);
             if (!out.flush()) return false;
         }
-        return MoveFileExW(fresh.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+        return MoveFileExW(fresh.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING);
     }
 
 private:

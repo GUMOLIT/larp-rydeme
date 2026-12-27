@@ -1,0 +1,66 @@
+{% extends "base.md.j2" %}
+
+{% block install %}
+## Install
+
+You need larp with [ViceHook](https://github.com/0x000NULL/vicehook) 0.32 or newer, and the game build Xbox Series 1.0.2.1. On another build the app stays off and says so in `LarpDasher.log`.
+
+1. Build it with `./build.sh` (needs mingw-w64 and Python 3).
+2. Copy `build/LarpDasher.asi` and `assets/LarpDasher.wav` to the `mods` folder beside `larp.exe`.
+3. Start the game. The game reads its home screen once, so a running game shows the app only after a restart.
+
+No game file is changed. To remove the app, delete the files that start with `LarpDasher`.
+{% endblock %}
+
+{% block usage %}
+## A dash
+
+Open the phone, pick the red tile with the bag and choose **Dash**.
+
+- **Earn by Offer** shows the pay before you accept. **Earn by Time** pays by the hour, hides the pay and ends when you turn down a second order.
+- Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a notification tells you about an offer.
+- Go to the restaurant, get out, confirm the pickup once the kitchen is done, and carry the bag to the customer.
+- Some customers come to the door. Others want the order left there, and then the app asks for a photo.
+- Crashes, falls and water spoil the food. Late or spoiled orders cost stars and get honest reviews.
+- Lunch, dinner and late nights are busy: offers come faster and carry peak pay.
+- Your pay collects in the app. **End dash** sends it to your bank account for free, **Fast Pay** sends it at once for $1.99, once a day.
+
+The app keeps your last 100 ratings, your acceptance, completion and on-time rates, and gives you a level from them. The record is one for all saves.
+
+## Settings
+
+Put a `LarpDasher.ini` beside the plugin. Every key is optional; these are the defaults:
+
+```ini
+[dash]
+wait_between_offers = 1.0   ; 0.5 is twice as many offers
+pay_into_bank = 1           ; 0 pays cash. Before the story opens your bank account you get cash either way
+
+[phone]
+sound = 1
+volume = 0.5
+
+[world]
+route = 1                   ; set the map's route to the restaurant and the customer
+bag = 1                     ; carry the bag in your hand
+customers = 1               ; a person waits at the door
+```
+{% endblock %}
+
+{% block extra %}
+## How it works
+
+`pages/` describes the app's pages in Python. The build turns them into the game's own layout format, so the game draws them with its own fonts and controls. The plugin hands them over when the game reads its layouts and adds the tile's link to the launcher and the home screen on the way.
+
+`src/rules/` holds the delivery rules and `src/view.h` the words of each page. Neither knows about the game, so `./test.sh` tests them without it. `tools/preview.sh` draws every page to `build/preview.png`.
+
+The app uses the game's unused sandbox app and reminder icon. It works beside larp-tv, larp-phone and larp-ma-radio.
+
+This is a fan project and has nothing to do with DoorDash.
+{% endblock %}
+
+{% block license %}
+## Licenses
+
+The layout format code and the SDK come from ViceHook, see `LICENSES/vicehook.txt` and `sdk/`.
+{% endblock %}

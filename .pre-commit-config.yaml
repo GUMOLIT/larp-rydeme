@@ -16,6 +16,13 @@ repos:
       - id: check-yaml
   - repo: local
     hooks:
+      - id: readme
+        name: README is rendered from its template
+        entry: readwright check
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
       - id: tests
         name: tests
         entry: ./test.sh
