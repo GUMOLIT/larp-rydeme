@@ -86,6 +86,7 @@ def from_bytes(data):
     if data[:4] != b"RBF0":
         raise ValueError("not an RBF0 file")
     at, names, stack, root = 4, [], [], None
+    attributes_left = 0
 
     def take(count):
         nonlocal at
@@ -111,7 +112,7 @@ def from_bytes(data):
                 names.append(take(u16()).decode())
             name = names[index]
             if kind == STRUCT:
-                take(6)
+                attributes_left = struct.unpack("<IH", take(6))[1]
                 element = ET.Element(name)
                 if stack:
                     stack[-1].append(element)
@@ -120,6 +121,7 @@ def from_bytes(data):
                 stack.append(element)
                 continue
             if kind == STRING:
+                attributes_left -= 1
                 stack[-1].set(name, take(u16()).decode())
                 continue
             text = {
@@ -128,7 +130,8 @@ def from_bytes(data):
                 TRUE: lambda: "bool:true",
                 FALSE: lambda: "bool:false",
             }[kind]()
-            if name == "value" and stack[-1].attrib:
+            if attributes_left:
+                attributes_left -= 1
                 stack[-1].set(name, text)
             else:
                 ET.SubElement(stack[-1], name, value=text)
