@@ -7,7 +7,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "pages")]
 
-import dasher  # noqa: E402
+import hotbox  # noqa: E402
 from sample import BUTTON_WORDS, SWITCHES_ON, WIDTHS, WORDS  # noqa: E402
 
 COLOURS = {
@@ -26,7 +26,7 @@ def value(element, path, default=None):
 def bound(element, member):
     for item in element.findall("BindingSet/LinkRequests/Item"):
         if item.findtext("MemberPath/Path") == member:
-            return item, item.findtext("BindingSetup/Path").removeprefix("ScriptDatastoreRoot.larpdasher.")
+            return item, item.findtext("BindingSetup/Path").removeprefix("ScriptDatastoreRoot.larphotbox.")
     return None, None
 
 
@@ -59,6 +59,9 @@ def is_on(switch, page):
     return switch in SWITCHES_ON
 
 
+ICON = pathlib.Path(__file__).resolve().parent.parent / "assets" / "icon.svg"
+
+
 def draw(element, page):
     kind = element.get("type")
     item, name = bound(element, "Visible")
@@ -86,6 +89,8 @@ def draw(element, page):
         if thick:
             style += f"box-shadow:inset 0 0 0 {thick}px {COLOURS[element.findtext('StrokeProperties/FillParameters/Color')]};"
         return f'<div style="{style}"></div>'
+    if kind == "UIImage":
+        return f'<img src="{ICON.as_uri()}" style="{style}">'
     if kind == "UIText":
         points = value(element, "PointSize")
         multiline = element.findtext("ParagraphStyle") == "MULTILINE"
@@ -108,13 +113,13 @@ def draw(element, page):
 
 
 def main():
-    screen = dasher.screen()
+    screen = hotbox.screen()
     phones = []
-    for i, make in enumerate(dasher.PAGES):
+    for i, make in enumerate(hotbox.PAGES):
         body = "".join(draw(child, i) for child in screen.findall("Children/Item"))
         phones.append(f'<figure><div class="phone">{body}</div><figcaption>{make.__name__}</figcaption></figure>')
     pathlib.Path(sys.argv[1]).write_text(
-        "<!doctype html><meta charset=utf-8><title>Dasher pages</title><style>body{margin:16px;background:#222;color:#ddd;"
+        "<!doctype html><meta charset=utf-8><title>Hotbox pages</title><style>body{margin:16px;background:#222;color:#ddd;"
         "display:flex;flex-wrap:wrap;gap:16px;font:16px sans-serif}figure{margin:0;width:346px}"
         ".phone{position:relative;width:864px;height:1536px;overflow:hidden;transform:scale(.4);transform-origin:0 0;background:#fff;margin-bottom:-922px;border-radius:60px}"
         "figcaption{text-align:center;padding-top:6px}</style>" + "".join(phones)

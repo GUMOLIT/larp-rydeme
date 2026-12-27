@@ -1,7 +1,7 @@
 #pragma once
 #include "places.h"
 
-namespace dasher {
+namespace hotbox {
 
 struct Customer {
     const char* name;
@@ -63,8 +63,8 @@ inline constexpr const char* kReviews[5][3] = {
     {"My soup is now a rug.", "Food arrived. Barely food.", "I ordered lunch. Got a crime scene."},
     {"Cold. Like my ex.", "Late, and the bag was dented somehow.", "Fries were in the drink."},
     {"It was fine.", "Food was food.", "Right house, wrong decade."},
-    {"Pretty quick, thanks!", "Good. Bag only slightly squashed.", "Nice Dasher. Loud car."},
-    {"Still hot! Unreal.", "Best Dasher in Leonida.", "Fast, polite, did not run over my mailbox."},
+    {"Pretty quick, thanks!", "Good. Bag only slightly squashed.", "Nice driver. Loud car."},
+    {"Still hot! Unreal.", "Best driver in Leonida.", "Fast, polite, did not run over my mailbox."},
 };
 
-}  // namespace dasher
+}  // namespace hotbox

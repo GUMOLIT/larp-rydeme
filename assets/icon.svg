@@ -1,11 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <defs><linearGradient id="red" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff4a34"/><stop offset="1" stop-color="#e01e0c"/></linearGradient></defs>
-  <circle cx="64" cy="64" r="64" fill="#ff6a55"/>
-  <circle cx="64" cy="64" r="60.5" fill="url(#red)"/>
-  <g fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round">
-    <path d="M20 54h19M13 68h24M23 82h13"/>
-    <path d="M62 46v-5a11 11 0 0 1 22 0v5" stroke-width="5"/>
-  </g>
-  <path d="M51 45h44a4 4 0 0 1 4 3.700l3.600 43a5 5 0 0 1-5 5.300h-49.200a5 5 0 0 1-5-5.300l3.600-43a4 4 0 0 1 4-3.700z" fill="#fff"/>
-  <path d="M61 66a12.500 12.500 0 0 0 24 0" fill="none" stroke="#e8301c" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="64" cy="64" r="64" fill="#f4555b"/>
+  <circle cx="64" cy="64" r="60.500" fill="#ec1c24"/>
+  <path transform="translate(64 62) scale(.46) translate(-357 -381)" fill="#fff" fill-rule="evenodd"
+    d="M370 288C367 314 427 326 427 382V438L357 474L288 438V378C288 352 312 348 328 332C322 352 330 364 343 364C360 364 362 350 352 335C340 317 346 297 370 288Z
+       M316 382V421L357 442L399 421V382C399 364 390 350 378 340C384 360 376 388 346 390C332 391 322 388 316 382Z"/>
 </svg>

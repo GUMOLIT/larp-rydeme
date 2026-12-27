@@ -6,7 +6,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "pages")]
 
-import dasher  # noqa: E402
+import hotbox  # noqa: E402
 import flow  # noqa: E402
 import kit  # noqa: E402
 import rbf  # noqa: E402
@@ -40,7 +40,7 @@ def bytes_header(screen):
 
 
 def names_header():
-    pages = [camel(make.__name__) for make in dasher.PAGES]
+    pages = [camel(make.__name__) for make in hotbox.PAGES]
     names = kit.names
     return "\n".join([
         *HEADER,
@@ -50,8 +50,8 @@ def names_header():
         enum("Size", names.sizes),
         f"enum class Shown {{ {', '.join(pages)} }};",
         f"inline constexpr int kShownCount = {len(pages)};",
-        f"inline constexpr int kButtons = {dasher.BUTTONS};",
-        f"inline constexpr int kButtonsOn[] = {{{', '.join(str(dasher.BUTTONS_ON[make.__name__]) for make in dasher.PAGES)}}};",
+        f"inline constexpr int kButtons = {hotbox.BUTTONS};",
+        f"inline constexpr int kButtonsOn[] = {{{', '.join(str(hotbox.BUTTONS_ON[make.__name__]) for make in hotbox.PAGES)}}};",
         "}  // namespace pages",
         "",
     ])
@@ -65,10 +65,10 @@ def write_if_new(path, text):
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    screen = dasher.screen()  # building it collects the names
+    screen = hotbox.screen()  # building it collects the names
     write_if_new(out / "pages.h", names_header())
     write_if_new(out / "pages_data.h", bytes_header(screen))
     icon = (HERE.parent / "assets" / "icon.bc7").read_bytes()
     write_if_new(out / "icon_data.h", "\n".join([*HEADER, data("kIcon", icon), "}  // namespace pages", ""]))
     names = kit.names
-    print(f"{len(dasher.PAGES)} pages, {len(names.texts)} texts, {len(names.switches)} switches, {len(names.numbers)} numbers")
+    print(f"{len(hotbox.PAGES)} pages, {len(names.texts)} texts, {len(names.switches)} switches, {len(names.numbers)} numbers")

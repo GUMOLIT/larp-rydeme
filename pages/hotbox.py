@@ -1,4 +1,4 @@
-"""The Dasher app's pages, in the order of `dasher::Page` in src/rules/dash.h, with the splash last."""
+"""The Hotbox app's pages, in the order of `hotbox::Page` in src/rules/driver.h, with the splash last."""
 
 from art import *
 
@@ -76,7 +76,7 @@ def looking():
         text(MARGIN, top + 40, INNER, slot="looking", size=60, bold=True),
         text(MARGIN, top + 126, INNER, slot="looking_hint", size=40, color=SOFT, lines=2),
         divider(top + 244),
-        *stat(MARGIN, top + 268, 261, "shift_earned", "This dash"),
+        *stat(MARGIN, top + 268, 261, "shift_earned", "This shift"),
         *stat(MARGIN + 261, top + 268, 261, "shift_deliveries", "Deliveries"),
         *stat(MARGIN + 522, top + 268, 261, "shift_acceptance", "Accepted"),
     ]
@@ -84,10 +84,10 @@ def looking():
 
 def paused():
     return [
-        *paper("Dash paused"),
+        *paper("Paused"),
         text(MARGIN, 200, INNER, "You won't get offers until you resume.", size=44, color=SOFT, lines=2),
         card(380, 180),
-        *stat(MARGIN, 410, 261, "shift_earned", "This dash"),
+        *stat(MARGIN, 410, 261, "shift_earned", "This shift"),
         *stat(MARGIN + 261, 410, 261, "shift_deliveries", "Deliveries"),
         *stat(MARGIN + 522, 410, 261, "shift_acceptance", "Accepted"),
     ]
@@ -225,7 +225,7 @@ def at_customer():
 def confirm_unassign():
     return confirm(
         "Unassign this order?",
-        "Your completion rate counts the last 100 orders you accepted. Real Dashers must stay at 90% or more.",
+        "Your completion rate counts the last 100 orders you accepted. Hotbox drivers must stay at 90% or more.",
         "completion_after",
     )
 
@@ -249,11 +249,11 @@ def paid():
 
 def ended():
     return [
-        *paper("Dash summary"),
+        *paper("Shift summary"),
         text(MARGIN, 220, INNER, slot="shift_earned", size=156, bold=True, align="CENTER"),
-        text(MARGIN, 420, INNER, "earned this dash", size=44, color=SOFT, align="CENTER"),
+        text(MARGIN, 420, INNER, "earned this shift", size=44, color=SOFT, align="CENTER"),
         card(540, 300),
-        *money_row(570, "Dash time", "shift_time"),
+        *money_row(570, "Time online", "shift_time"),
         *money_row(660, "Deliveries", "shift_deliveries"),
         *money_row(750, "Accepted", "shift_acceptance"),
         rect(MARGIN, 890, INNER, 200, PAPER, 20),
@@ -267,7 +267,7 @@ def earnings():
         text(MARGIN, 220, INNER, slot="week", size=130, bold=True),
         text(MARGIN, 390, INNER, "This week", size=44, color=SOFT),
         card(490, 330),
-        *money_row(520, "Dasher balance", "balance", bold=True),
+        *money_row(520, "Balance", "balance", bold=True),
         *money_row(620, "All time", "all_time"),
         *money_row(720, "Lifetime deliveries", "lifetime"),
         rect(MARGIN, 870, INNER, 260, PAPER, 20),
@@ -304,11 +304,9 @@ def ratings():
 def splash():
     return [
         rect(0, 0, WIDTH, HEIGHT, RED),
-        rect(262, 620, 300, 64, WHITE, 8),
-        rect(330, 620, 272, 190, WHITE, 95),
-        rect(330, 676, 200, 78, RED, 39),
-        rect(262, 684, 110, 130, RED),
-        text(MARGIN, 850, INNER, "DASHER", size=104, bold=True, color=WHITE, align="CENTER"),
+        picture(252, 480, 360, "APP_ICON_REMINDER"),
+        text(MARGIN, 880, INNER, "Hotbox", size=128, bold=True, color=WHITE, align="CENTER"),
+        text(MARGIN, 1050, INNER, "Driver", size=52, color=WHITE, align="CENTER"),
     ]
 
 
@@ -324,7 +322,7 @@ def button(index):
         link(f"BehaviorSet.Behaviors.{behavior}.Enabled", names._use(names.switches, shown))
         for behavior in ("focusable", "focus", "selectable")
     ]
-    parameter = f"LARPDASHER_BUTTON_{index}"
+    parameter = f"LARPHOTBOX_BUTTON_{index}"
     event = [node("EventChannel", text="CELLPHONE"), node("HashParameter", text=parameter)]
     focused = node(
         "Item",
@@ -354,7 +352,7 @@ def button(index):
             ),
         ),
         links(shown_if(shown), *enabled),
-        node("Name", text=f"BTN_Dasher_{index}"),
+        node("Name", text=f"BTN_Hotbox_{index}"),
         node(
             "Children",
             rect(8, 8, INNER - 16, BUTTON_HEIGHT - 16, RED, 48, color_if=(red, RED, LINE)),
@@ -389,7 +387,7 @@ def buttons():
             link("LayoutParams.topMargin", "page", sizes([button_area(BUTTONS_ON[make.__name__]) for make in PAGES])),
         ),
         node("SpecializedLayoutParams", number("padding", BUTTON_GAP), type="rage__StackPanelParams"),
-        node("Name", text="STACK_Dasher_Buttons"),
+        node("Name", text="STACK_Hotbox_Buttons"),
         node("Children", *(button(i) for i in range(BUTTONS))),
         type="rage__fwuiStackPanel",
     )
@@ -417,7 +415,7 @@ def screen():
             type="uiScreenHotkeyBehavior",
         )
 
-    inside = node("ScriptEventOp", node("EventChannel", text="CELLPHONE"), node("HashParameter", text="LARPDASHER_BACK"))
+    inside = node("ScriptEventOp", node("EventChannel", text="CELLPHONE"), node("HashParameter", text="LARPHOTBOX_BACK"))
     outside = node("FlowOp", node("Link", text="exit_app"))
     return node(
         "UIScreen",
@@ -430,8 +428,8 @@ def screen():
             link("BehaviorSet.Behaviors.back_inside.Enabled", "back_inside"),
             link("BehaviorSet.Behaviors.back_outside.Enabled", "back_outside"),
         ),
-        node("Name", text="SCRN_App_Dasher"),
+        node("Name", text="SCRN_App_Hotbox"),
         node("Children", *(page(i, make.__name__, *make()) for i, make in enumerate(PAGES)), buttons()),
         node("InputContextType", text="PHONE"),
-        node("Screen", node("ID", text="phone_app_dasher_main")),
+        node("Screen", node("ID", text="phone_app_hotbox_main")),
     )

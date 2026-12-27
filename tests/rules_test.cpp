@@ -1,30 +1,30 @@
-#include "../src/rules/dash.h"
+#include "../src/rules/driver.h"
 #include "check.h"
 
-using namespace dasher;
+using namespace hotbox;
 
 namespace {
 const Point kWigwam{-1626, -497, 4};
 
 struct Player {
-    Dash dash{7};
+    Driver driver{7};
     World world;
     std::vector<Event> seen;
 
-    explicit Player(uint64_t seed = 7) : dash(seed) { world.player = kWigwam; }
-    void press(Action a) { dash.press(a, world), collect(); }
+    explicit Player(uint64_t seed = 7) : driver(seed) { world.player = kWigwam; }
+    void press(Action a) { driver.press(a, world), collect(); }
     void pass(double seconds) {
-        for (double end = world.seconds + seconds; world.seconds < end;) world.seconds += 0.25, dash.tick(world), collect();
+        for (double end = world.seconds + seconds; world.seconds < end;) world.seconds += 0.25, driver.tick(world), collect();
     }
     void collect() {
-        for (Event e : dash.takeEvents()) seen.push_back(e);
+        for (Event e : driver.takeEvents()) seen.push_back(e);
     }
     bool saw(Event e) const { return std::find(seen.begin(), seen.end(), e) != seen.end(); }
-    void start(Mode mode = Mode::ByOffer) { press(Action::Dash), press(mode == Mode::ByOffer ? Action::ByOffer : Action::ByTime); }
+    void start(Mode mode = Mode::ByOffer) { press(Action::GoOnline), press(mode == Mode::ByOffer ? Action::ByOffer : Action::ByTime); }
     void waitForOffer() {
-        for (int i = 0; i < 400 && dash.page() != Page::Offer; i++) pass(0.5);
+        for (int i = 0; i < 400 && driver.page() != Page::Offer; i++) pass(0.5);
     }
-    void goToTarget() { dash.target(world.player); }
+    void goToTarget() { driver.target(world.player); }
     void pickUp() {
         press(Action::Accept), goToTarget(), press(Action::ArrivedAtStore), pass(30), press(Action::ConfirmPickup);
     }
@@ -37,48 +37,48 @@ struct Player {
 TEST("a delivery from start to deposit") {
     Player p;
     p.start();
-    CHECK(p.dash.page() == Page::Looking);
+    CHECK(p.driver.page() == Page::Looking);
     p.waitForOffer();
-    CHECK(p.dash.page() == Page::Offer);
+    CHECK(p.driver.page() == Page::Offer);
     p.pickUp();
-    CHECK(p.dash.page() == Page::ToCustomer);
+    CHECK(p.driver.page() == Page::ToCustomer);
     p.handOver();
-    CHECK(p.dash.page() == Page::Paid);
-    const int total = p.dash.receipt().total();
-    CHECK(total == p.dash.offer().total());
-    CHECK(p.dash.record.balance == total);
-    p.press(Action::EndDash);
-    CHECK(p.dash.page() == Page::Ended);
-    CHECK(p.dash.deposited() == total / 100);
-    CHECK(p.dash.record.balance == total % 100);
-    CHECK(p.saw(Event::Deposited) && p.saw(Event::DashEnded));
+    CHECK(p.driver.page() == Page::Paid);
+    const int total = p.driver.receipt().total();
+    CHECK(total == p.driver.offer().total());
+    CHECK(p.driver.record.balance == total);
+    p.press(Action::GoOffline);
+    CHECK(p.driver.page() == Page::Ended);
+    CHECK(p.driver.deposited() == total / 100);
+    CHECK(p.driver.record.balance == total % 100);
+    CHECK(p.saw(Event::Deposited) && p.saw(Event::WentOffline));
 }
 
 TEST("an offer nobody answers counts as declined") {
     Player p;
-    p.start(), p.waitForOffer(), p.pass(Dash::kOfferSeconds + 1);
+    p.start(), p.waitForOffer(), p.pass(Driver::kOfferSeconds + 1);
     CHECK(p.saw(Event::OfferExpired));
-    CHECK(p.dash.record.accepted.percent() == 0);
-    CHECK(p.dash.page() == Page::Looking);
+    CHECK(p.driver.record.accepted.percent() == 0);
+    CHECK(p.driver.page() == Page::Looking);
 }
 
 TEST("declining asks first, and the offer keeps running meanwhile") {
     Player p;
     p.start(), p.waitForOffer(), p.press(Action::Decline);
-    CHECK(p.dash.page() == Page::ConfirmDecline);
+    CHECK(p.driver.page() == Page::ConfirmDecline);
     p.press(Action::KeepOffer);
-    CHECK(p.dash.page() == Page::Offer);
-    p.press(Action::Decline), p.pass(Dash::kOfferSeconds + 1);
-    CHECK(p.dash.page() == Page::Looking);
+    CHECK(p.driver.page() == Page::Offer);
+    p.press(Action::Decline), p.pass(Driver::kOfferSeconds + 1);
+    CHECK(p.driver.page() == Page::Looking);
 }
 
 TEST("the second refusal ends Earn by Time") {
     Player p;
     p.start(Mode::ByTime), p.waitForOffer(), p.press(Action::Decline), p.press(Action::ReallyDecline);
-    CHECK(p.dash.page() == Page::Looking);
+    CHECK(p.driver.page() == Page::Looking);
     p.waitForOffer(), p.press(Action::Decline), p.press(Action::ReallyDecline);
     CHECK(p.saw(Event::RemovedFromByTime));
-    CHECK(p.dash.page() == Page::Ended);
+    CHECK(p.driver.page() == Page::Ended);
 }
 
 TEST("arriving takes being there") {
@@ -86,87 +86,87 @@ TEST("arriving takes being there") {
     p.start(), p.waitForOffer(), p.press(Action::Accept);
     p.world.player = {9000, 9000, 0};
     p.press(Action::ArrivedAtStore);
-    CHECK(p.dash.page() == Page::ToStore && p.saw(Event::TooFar));
+    CHECK(p.driver.page() == Page::ToStore && p.saw(Event::TooFar));
 }
 
 TEST("food is picked up and handed over on foot") {
     Player p;
     p.start(), p.waitForOffer(), p.press(Action::Accept), p.goToTarget(), p.press(Action::ArrivedAtStore), p.pass(30);
     p.world.onFoot = false, p.press(Action::ConfirmPickup);
-    CHECK(p.dash.page() == Page::AtStore && p.saw(Event::NotOnFoot));
+    CHECK(p.driver.page() == Page::AtStore && p.saw(Event::NotOnFoot));
     p.world.onFoot = true, p.press(Action::ConfirmPickup), p.goToTarget(), p.press(Action::ArrivedAtCustomer);
     p.world.onFoot = false, p.press(Action::TakePhoto), p.press(Action::CompleteDelivery);
-    CHECK(p.dash.page() == Page::AtCustomer);
+    CHECK(p.driver.page() == Page::AtCustomer);
     p.world.onFoot = true, p.press(Action::TakePhoto), p.press(Action::CompleteDelivery);
-    CHECK(p.dash.page() == Page::Paid);
+    CHECK(p.driver.page() == Page::Paid);
 }
 
 TEST("an order that is still cooking cannot be picked up") {
     Player p;
     p.start(), p.waitForOffer(), p.press(Action::Accept), p.goToTarget(), p.press(Action::ArrivedAtStore), p.press(Action::ConfirmPickup);
-    CHECK(p.saw(Event::StillCooking) && p.dash.page() == Page::AtStore);
+    CHECK(p.saw(Event::StillCooking) && p.driver.page() == Page::AtStore);
 }
 
 TEST("leaving it at the door takes a photo") {
     for (uint64_t seed = 1; seed < 60; seed++) {
         Player p(seed);
         p.start(), p.waitForOffer(), p.pickUp(), p.goToTarget(), p.press(Action::ArrivedAtCustomer), p.press(Action::CompleteDelivery);
-        const bool atDoor = p.dash.offer().note().handoff == Handoff::LeaveAtDoor;
+        const bool atDoor = p.driver.offer().note().handoff == Handoff::LeaveAtDoor;
         CHECK(p.saw(Event::PhotoFirst) == atDoor);
-        CHECK((p.dash.page() == Page::Paid) == !atDoor);
+        CHECK((p.driver.page() == Page::Paid) == !atDoor);
     }
 }
 
 TEST("late and shaken food costs stars") {
     Player late;
-    late.start(), late.waitForOffer(), late.pickUp(), late.pass(late.dash.offer().secondsAllowed + 200), late.handOver();
-    CHECK(late.dash.receipt().stars <= 2);
-    CHECK(!late.dash.receipt().onTime && late.dash.record.onTime.percent() == 0);
+    late.start(), late.waitForOffer(), late.pickUp(), late.pass(late.driver.offer().secondsAllowed + 200), late.handOver();
+    CHECK(late.driver.receipt().stars <= 2);
+    CHECK(!late.driver.receipt().onTime && late.driver.record.onTime.percent() == 0);
     Player wrecked;
-    wrecked.start(), wrecked.waitForOffer(), wrecked.pickUp(), wrecked.dash.shake(0.9), wrecked.handOver();
-    CHECK(wrecked.dash.receipt().stars <= 2 && wrecked.dash.receipt().onTime);
+    wrecked.start(), wrecked.waitForOffer(), wrecked.pickUp(), wrecked.driver.shake(0.9), wrecked.handOver();
+    CHECK(wrecked.driver.receipt().stars <= 2 && wrecked.driver.receipt().onTime);
 }
 
 TEST("shaking an order that is not on board does nothing") {
     Player p;
-    p.start(), p.waitForOffer(), p.press(Action::Accept), p.dash.shake(1);
-    CHECK(p.dash.condition() == 1);
+    p.start(), p.waitForOffer(), p.press(Action::Accept), p.driver.shake(1);
+    CHECK(p.driver.condition() == 1);
 }
 
 TEST("unassigning lowers the completion rate and not the acceptance rate") {
     Player p;
     p.start(), p.waitForOffer(), p.press(Action::Accept), p.press(Action::Unassign), p.press(Action::ReallyUnassign);
-    CHECK(p.dash.page() == Page::Looking);
-    CHECK(p.dash.record.completed.percent() == 0 && p.dash.record.accepted.percent() == 100);
+    CHECK(p.driver.page() == Page::Looking);
+    CHECK(p.driver.record.completed.percent() == 0 && p.driver.record.accepted.percent() == 100);
 }
 
-TEST("a dash cannot end with an order on board") {
+TEST("a shift cannot end with an order on board") {
     Player p;
-    p.start(), p.waitForOffer(), p.press(Action::Accept), p.press(Action::EndDash);
-    CHECK(p.dash.page() == Page::ToStore);
+    p.start(), p.waitForOffer(), p.press(Action::Accept), p.press(Action::GoOffline);
+    CHECK(p.driver.page() == Page::ToStore);
 }
 
 TEST("pausing stops the offers") {
     Player p;
     p.start(), p.press(Action::Pause), p.pass(300);
-    CHECK(p.dash.page() == Page::Paused);
+    CHECK(p.driver.page() == Page::Paused);
     p.press(Action::Resume), p.waitForOffer();
-    CHECK(p.dash.page() == Page::Offer);
+    CHECK(p.driver.page() == Page::Offer);
 }
 
 TEST("Fast Pay costs its fee and works once a day") {
     Player p;
-    p.dash.record.earn(2000);
+    p.driver.record.earn(2000);
     p.press(Action::OpenEarnings), p.press(Action::FastPay);
-    CHECK(p.dash.deposited() == 18 && p.dash.record.balance == 1);
-    p.dash.record.earn(2000), p.press(Action::FastPay);
-    CHECK(p.saw(Event::PaidOutToday) && p.dash.record.balance == 2001);
+    CHECK(p.driver.deposited() == 18 && p.driver.record.balance == 1);
+    p.driver.record.earn(2000), p.press(Action::FastPay);
+    CHECK(p.saw(Event::PaidOutToday) && p.driver.record.balance == 2001);
 }
 
 TEST("Fast Pay with next to nothing takes nothing") {
     Player p;
-    p.dash.record.earn(250), p.press(Action::OpenEarnings), p.press(Action::FastPay);
-    CHECK(p.saw(Event::NothingToPayOut) && p.dash.record.balance == 250);
+    p.driver.record.earn(250), p.press(Action::OpenEarnings), p.press(Action::FastPay);
+    CHECK(p.saw(Event::NothingToPayOut) && p.driver.record.balance == 250);
 }
 
 TEST("far from every restaurant it says so once") {
@@ -174,7 +174,7 @@ TEST("far from every restaurant it says so once") {
     p.world.player = {50000, 50000, 0};
     p.start(), p.pass(400);
     CHECK(std::count(p.seen.begin(), p.seen.end(), Event::NoStoresNear) == 1);
-    CHECK(p.dash.page() == Page::Looking);
+    CHECK(p.driver.page() == Page::Looking);
 }
 
 TEST("every restaurant has doors to deliver to and fair offers") {
@@ -205,11 +205,11 @@ TEST("rates count the last hundred") {
 
 TEST("levels follow the rates") {
     Record r;
-    CHECK(r.tier() == Tier::Dasher);
+    CHECK(r.tier() == Tier::Plain);
     r.lifetime = 50;
-    CHECK(r.tier() == Tier::Platinum);
+    CHECK(r.tier() == Tier::RedHot);
     for (int i = 0; i < 100; i++) r.accepted.add(i % 4 != 0), r.completed.add(1), r.onTime.add(1);
-    CHECK(r.tier() == Tier::Silver);
+    CHECK(r.tier() == Tier::Warm);
 }
 
 TEST("the week starts anew and the balance stays") {

@@ -3,19 +3,19 @@
 {% block install %}
 ## Install
 
-You need larp with [ViceHook](https://github.com/0x000NULL/vicehook) 0.32 or newer, and the game build Xbox Series 1.0.2.1. On another build the app stays off and says so in `LarpDasher.log`.
+You need larp with [ViceHook](https://github.com/0x000NULL/vicehook) 0.32 or newer, and the game build Xbox Series 1.0.2.1. On another build the app stays off and says so in `LarpHotbox.log`.
 
 1. Build it with `./build.sh` (needs mingw-w64 and Python 3).
-2. Copy `build/LarpDasher.asi` and `assets/LarpDasher.wav` to the `mods` folder beside `larp.exe`.
+2. Copy `build/LarpHotbox.asi` and `assets/LarpHotbox.wav` to the `mods` folder beside `larp.exe`.
 3. Start the game. The game reads its home screen once, so a running game shows the app only after a restart.
 
-No game file is changed. To remove the app, delete the files that start with `LarpDasher`.
+No game file is changed. To remove the app, delete the files that start with `LarpHotbox`.
 {% endblock %}
 
 {% block usage %}
-## A dash
+## A shift
 
-Open the phone, pick the red tile with the bag and choose **Dash**.
+Hotbox is the game's own food delivery company. Open the phone, pick the red tile with the flame and choose **Go online**.
 
 - **Earn by Offer** shows the pay before you accept. **Earn by Time** pays by the hour, hides the pay and ends when you turn down a second order.
 - Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a notification tells you about an offer.
@@ -23,18 +23,20 @@ Open the phone, pick the red tile with the bag and choose **Dash**.
 - Some customers come to the door. Others want the order left there, and then the app asks for a photo.
 - Crashes, falls and water spoil the food. Late or spoiled orders cost stars and get honest reviews.
 - Lunch, dinner and late nights are busy: offers come faster and carry peak pay.
-- Your pay collects in the app. **End dash** sends it to your bank account for free, **Fast Pay** sends it at once for $1.99, once a day.
+- Your pay collects in the app. **Go offline** sends it to your bank account for free, **Fast Pay** sends it at once for $1.99, once a day.
 
-The app keeps your last 100 ratings, your acceptance, completion and on-time rates, and gives you a level from them. The record is one for all saves.
+The app keeps your last 100 ratings, your acceptance, completion and on-time rates, and gives you a level from them, up to Red Hot driver. The record is one for all saves.
 
 ## Settings
 
-Put a `LarpDasher.ini` beside the plugin. Every key is optional; these are the defaults:
+Put a `LarpHotbox.ini` beside the plugin. Every key is optional; these are the defaults:
 
 ```ini
-[dash]
+[offers]
 wait_between_offers = 1.0   ; 0.5 is twice as many offers
-pay_into_bank = 1           ; 0 pays cash. Before the story opens your bank account you get cash either way
+
+[pay]
+into_bank = 1               ; 0 pays cash. Before the story opens your bank account you get cash either way
 
 [phone]
 sound = 1
@@ -56,7 +58,7 @@ customers = 1               ; a person waits at the door
 
 The app uses the game's unused sandbox app and reminder icon. It works beside larp-tv, larp-phone and larp-ma-radio.
 
-This is a fan project and has nothing to do with DoorDash.
+The steps of a delivery, the ratings and the pay follow a real courier app. This is a fan project and has nothing to do with any delivery company or with the makers of the game.
 {% endblock %}
 
 {% block license %}

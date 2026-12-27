@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace dasher {
+namespace hotbox {
 
 // The last hundred of something, as the app counts its rates.
 class LastHundred {
@@ -28,7 +28,7 @@ private:
     std::vector<int> values_;
 };
 
-enum class Tier { Dasher, Silver, Gold, Platinum };
+enum class Tier { Plain, Warm, Hot, RedHot };
 
 struct Record {
     LastHundred ratings, accepted, completed, onTime;
@@ -40,11 +40,11 @@ struct Record {
     // New York's published levels: acceptance / completion / on time.
     Tier tier() const {
         const int a = accepted.percent(), c = completed.percent(), t = onTime.percent();
-        if (lifetime < 10) return Tier::Dasher;
-        if (a >= 85 && c >= 97 && t >= 85) return Tier::Platinum;
-        if (a >= 85 && c >= 95 && t >= 80) return Tier::Gold;
-        if (a >= 65 && c >= 95 && t >= 75) return Tier::Silver;
-        return Tier::Dasher;
+        if (lifetime < 10) return Tier::Plain;
+        if (a >= 85 && c >= 97 && t >= 85) return Tier::RedHot;
+        if (a >= 85 && c >= 95 && t >= 80) return Tier::Hot;
+        if (a >= 65 && c >= 95 && t >= 75) return Tier::Warm;
+        return Tier::Plain;
     }
     // Under these the real company closes the account; here it is a warning.
     bool atRisk() const { return (ratings.count() >= 20 && rating() < 4.2) || (completed.count() >= 20 && completed.percent() < 90); }
@@ -109,4 +109,4 @@ inline bool load(const std::string& text, Record& out) {
     return true;
 }
 
-}  // namespace dasher
+}  // namespace hotbox

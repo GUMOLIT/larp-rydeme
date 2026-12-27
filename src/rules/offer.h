@@ -7,7 +7,7 @@
 #include "catalog.h"
 #include "random.h"
 
-namespace dasher {
+namespace hotbox {
 
 enum class Mode { ByOffer, ByTime };
 enum class Demand { Quiet, Busy, VeryBusy };
@@ -33,7 +33,7 @@ struct Offer {
     int merchant = 0, customer = 0, instruction = 0;
     Point store, door;
     std::vector<int> dishes;
-    float miles = 0;           // from the Dasher by the store to the customer
+    float miles = 0;           // from the driver by the store to the customer
     int basePay = 0, peakPay = 0, tip = 0;  // cents
     int minutes = 0;           // the app's estimate
     double secondsAllowed = 0; // until the customer calls it late
@@ -105,4 +105,4 @@ inline bool makeOffer(Random& random, Point player, int hour, Mode mode, Offer& 
     return true;
 }
 
-}  // namespace dasher
+}  // namespace hotbox

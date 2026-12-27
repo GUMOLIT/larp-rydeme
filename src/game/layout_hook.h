@@ -22,7 +22,7 @@ inline std::atomic<const char*> launcherProblem{nullptr}, homeProblem{nullptr};
 inline std::atomic<bool> launcherDone{false}, homeDone{false};
 
 // The launcher is not read again after a reload of the plugins, so the process remembers that it is ours.
-inline constexpr wchar_t kOurs[] = L"LARPDASHER_IN_LAUNCHER";
+inline constexpr wchar_t kOurs[] = L"LARPHOTBOX_IN_LAUNCHER";
 inline bool launcherIsOurs() { return GetEnvironmentVariableW(kOurs, nullptr, 0) > 0; }
 
 // What the game still reads must stay where it is, so the last few buffers are kept.
@@ -60,7 +60,8 @@ inline bool replacement(const MemoryName& file, MemoryName& out) {
             SetEnvironmentVariableW(kOurs, L"1");
             return launcherDone = true;
         case phone_edit::File::Home:
-            if (!launcherIsOurs() || !edited(file, phone_edit::editHome, homeProblem, out)) return false;
+            // Read before the launcher or after it. With a launcher that isn't ours, the tile's link would lead nowhere.
+            if (launcherProblem || !edited(file, phone_edit::editHome, homeProblem, out)) return false;
             return homeDone = true;
         case phone_edit::File::Flow:
             out = {pages::kFlow, sizeof(pages::kFlow), file.rest};

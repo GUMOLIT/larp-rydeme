@@ -3,7 +3,7 @@
 import xml.etree.ElementTree as ET
 
 WIDTH, HEIGHT = 864, 1536
-ROOT = "ScriptDatastoreRoot.larpdasher"
+ROOT = "ScriptDatastoreRoot.larphotbox"
 
 RED = "COLOR_PHONE_OS_RED"
 DARK_RED = "COLOR_HEAT"
@@ -103,7 +103,7 @@ def shown_if(switch):
 
 
 def live_label(slot, turn):
-    return f"LARPDASHER_{slot.upper()}_{turn}"
+    return f"LARPHOTBOX_{slot.upper()}_{turn}"
 
 
 def live_text(slot):
@@ -122,7 +122,7 @@ _count = 0
 def _name(kind):
     global _count
     _count += 1
-    return node("Name", text=f"{kind}_Dasher_{_count}")
+    return node("Name", text=f"{kind}_Hotbox_{_count}")
 
 
 def corners(radius):
@@ -134,6 +134,17 @@ def stroke(color, thickness):
         "StrokeProperties",
         node("FillParameters", node("Color", text=color), type="rage__fwuiSolidColorParameters"),
         number("Thickness", thickness),
+    )
+
+
+def picture(x, y, size, texture):
+    return node(
+        "Item",
+        layout(x, y, size, size),
+        node("SpecializedLayoutParams", node("Stretch", text="FILL"), type="rage__fwuiStretchParams"),
+        _name("IMG"),
+        node("TiledTextureId", text=texture),
+        type="UIImage",
     )
 
 

@@ -22,14 +22,14 @@ public:
 
     void order(const std::string& words, float seconds) {
         clear();
-        play(L"LarpDasher.wav");
-        if (card_) shown_ = card_("Dasher", words.c_str(), 0, seconds, 0);
+        play(L"LarpHotbox.wav");
+        if (card_) shown_ = card_("Hotbox", words.c_str(), 0, seconds, 0);
         if (shown_) return;
-        shown_ = hudNotice(VH_NOTICE_TOAST, ("Dasher: " + words).c_str(), seconds);
+        shown_ = hudNotice(VH_NOTICE_TOAST, ("Hotbox: " + words).c_str(), seconds);
         notice_ = shown_ != 0;
     }
 
-    void say(const std::string& words, float seconds = 5) { hudNotice(VH_NOTICE_TOAST, ("Dasher: " + words).c_str(), seconds); }
+    void say(const std::string& words, float seconds = 5) { hudNotice(VH_NOTICE_TOAST, ("Hotbox: " + words).c_str(), seconds); }
 
     void clear() {
         if (shown_ && notice_) hudNoticeClear(VH_NOTICE_TOAST, shown_);

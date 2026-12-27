@@ -1,7 +1,7 @@
 #pragma once
 #include <algorithm>
 
-namespace dasher {
+namespace hotbox {
 
 // How much a bag of food suffers from the way it travels. Hard braking is fine; hitting something is not.
 class Jolts {
@@ -36,4 +36,4 @@ private:
     bool started_ = false;
 };
 
-}  // namespace dasher
+}  // namespace hotbox

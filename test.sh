@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every test that needs no game. The stock-file tests run when DASHER_STOCK names a folder of the game's own layouts.
+# Every test that needs no game. The stock-file tests run when HOTBOX_STOCK names a folder of the game's own layouts.
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build

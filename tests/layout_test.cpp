@@ -1,4 +1,4 @@
-// The edits need the game's own layouts, which are not in this repository: DASHER_STOCK is a folder with them, as
+// The edits need the game's own layouts, which are not in this repository: HOTBOX_STOCK is a folder with them, as
 // `vicerpf extract` writes it. Without it those tests are skipped, and say so.
 #include <cstdlib>
 #include <fstream>
@@ -13,7 +13,7 @@ using namespace layout;
 
 namespace {
 Bytes stock(const char* name) {
-    const char* folder = std::getenv("DASHER_STOCK");
+    const char* folder = std::getenv("HOTBOX_STOCK");
     if (!folder) return {};
     std::ifstream file(std::string(folder) + "/" + name, std::ios::binary);
     return {std::istreambuf_iterator<char>(file), {}};
@@ -31,8 +31,8 @@ int count(const Tokens& t, const std::string& text) {
     return replaceWords(copy, text, "x");
 }
 bool skipped() {
-    if (std::getenv("DASHER_STOCK")) return false;
-    std::printf("  skipped: DASHER_STOCK is not set\n");
+    if (std::getenv("HOTBOX_STOCK")) return false;
+    std::printf("  skipped: HOTBOX_STOCK is not set\n");
     return true;
 }
 }  // namespace
@@ -66,7 +66,7 @@ TEST("the launcher learns our app and keeps the others") {
     const Tokens before = parsed(stock(kLauncher));
     Tokens after = before;
     CHECK(phone_edit::editLauncher(after) == nullptr);
-    CHECK(count(after, phone_edit::kFlowName) == 2 && count(after, "to_app_dasher") == 1 && count(after, "app_dasher") == 2);
+    CHECK(count(after, phone_edit::kFlowName) == 2 && count(after, "to_app_hotbox") == 1 && count(after, "app_hotbox") == 2);
     for (const char* kept : {"to_app_weather", "app_weather", "phone/app_weather/flow/app_weather", "exit_app"})
         CHECK(count(after, kept) == count(before, kept) + (std::string(kept) == "exit_app"));
     CHECK(parsed(write(after)).size() == after.size());
@@ -78,7 +78,7 @@ TEST("the home screen opens our app from our tile only") {
     const Tokens before = parsed(stock(kHome));
     Tokens after = before;
     CHECK(phone_edit::editHome(after) == nullptr);
-    CHECK(count(after, "dasherOpen") == 1 && count(after, "to_app_dasher") == 1 && count(after, phone_edit::kTileFocused) == 2);
+    CHECK(count(after, "hotboxOpen") == 1 && count(after, "to_app_hotbox") == 1 && count(after, phone_edit::kTileFocused) == 2);
     CHECK(count(after, phone_edit::kAppName) == 1 && count(after, "GRD_AppName") == 1 && count(after, "TXT_AppName") == 1);
     CHECK(count(after, "UiHomeScreenApp._appHomeScreenFocusedAppLabel") == count(before, "UiHomeScreenApp._appHomeScreenFocusedAppLabel"));
     CHECK(parsed(write(after)).size() == after.size());

@@ -17,7 +17,7 @@ def target(*path):
 def flow():
     show = node(
         "Item",
-        node("ID", text="app_dasher_main"),
+        node("ID", text="app_hotbox_main"),
         node(
             "State",
             node("ParentPath", text=HOST),
@@ -31,13 +31,13 @@ def flow():
     return node(
         "rage__fwuiFlowBlock",
         node("ID", text="app_sandbox"),
-        node("EntryPoints", node("Item", target("app_dasher_main"), node("ID", text="default"))),
+        node("EntryPoints", node("Item", target("app_hotbox_main"), node("ID", text="default"))),
         node("ExitPoints", node("Item", node("ID", text="exit_app"))),
         node(
             "FlowRoot",
             node("ID", text="code_generated_resource_loader"),
             node("State", node("Resources", resource), type="rage__StateResourceLoader"),
-            node("LinkMap", node("Item", target("app_dasher_main"), key="next")),
+            node("LinkMap", node("Item", target("app_hotbox_main"), key="next")),
             node("Children", show),
         ),
     )

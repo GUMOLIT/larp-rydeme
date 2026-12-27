@@ -4,7 +4,7 @@
 #include "../src/screen.h"
 #include "check.h"
 
-using namespace dasher;
+using namespace hotbox;
 using phone::Listener, phone::Press;
 
 TEST("names hash as the game hashes them") {
@@ -45,37 +45,37 @@ TEST("leaving for the home screen closes the app") {
 }
 
 TEST("the splash takes no presses, then the first page does") {
-    Dash dash(3);
+    Driver driver(3);
     World world;
     world.player = {-1626, -497, 4};
     Screen screen;
     screen.meaning(Press::Opened, 10);
-    CHECK(screen.paint(dash, world, {}, 10).page == pages::Shown::Splash && screen.view().buttons.empty());
+    CHECK(screen.paint(driver, world, {}, 10).page == pages::Shown::Splash && screen.view().buttons.empty());
     CHECK(!screen.meaning(Press::Button0, 10.2));
-    CHECK(screen.paint(dash, world, {}, 11).page == pages::Shown::Home);
+    CHECK(screen.paint(driver, world, {}, 11).page == pages::Shown::Home);
     CHECK(!screen.meaning(Press::Button0, 11.1));
-    CHECK(screen.meaning(Press::Button0, 12) == Action::Dash);
-    dash.press(Action::Dash, world), screen.paint(dash, world, {}, 12.01);
+    CHECK(screen.meaning(Press::Button0, 12) == Action::GoOnline);
+    driver.press(Action::GoOnline, world), screen.paint(driver, world, {}, 12.01);
     CHECK(screen.meaning(Press::Button0, 12.1) == Action::ByOffer);
 }
 
 TEST("an offer that comes under the thumb is not taken by the press") {
-    Dash dash(3);
+    Driver driver(3);
     World world;
     world.player = {-1626, -497, 4};
     Screen screen;
-    dash.press(Action::Dash, world), dash.press(Action::ByOffer, world);
-    screen.paint(dash, world, {}, 1);
-    world.seconds = 300, dash.tick(world);
-    CHECK(screen.paint(dash, world, {}, 300).page == pages::Shown::Offer);
+    driver.press(Action::GoOnline, world), driver.press(Action::ByOffer, world);
+    screen.paint(driver, world, {}, 1);
+    world.seconds = 300, driver.tick(world);
+    CHECK(screen.paint(driver, world, {}, 300).page == pages::Shown::Offer);
     CHECK(!screen.meaning(Press::Button0, 300.2) && screen.meaning(Press::Button0, 300.8) == Action::Accept);
 }
 
 TEST("the focus index moves once after each page change") {
-    Dash dash(3);
+    Driver driver(3);
     World world;
     Screen screen;
-    screen.paint(dash, world, {}, 5);
+    screen.paint(driver, world, {}, 5);
     CHECK(screen.focus(5) == 0 && screen.focus(5.1) == 1 && screen.focus(5.3) == 0);
 }
 

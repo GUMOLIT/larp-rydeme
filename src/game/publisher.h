@@ -12,7 +12,7 @@
 class Publisher {
 public:
     void begin() {
-        const Hash box = DATABINDING::_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(0, names::joaat("larpdasher"));
+        const Hash box = DATABINDING::_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(0, names::joaat("larphotbox"));
         root_ = static_cast<int>(box);
         for (int i = 0; i < pages::kTextCount; i++) turns_[at(i)] = number(std::string("t_") + pages::kTextNames[i]);
         for (int i = 0; i < pages::kNumberCount; i++) numbers_[at(i)] = number(pages::kNumberNames[i]);
@@ -22,7 +22,7 @@ public:
         tileFocused_ = flag("tile_focused");
     }
 
-    void show(const dasher::View& view, int focus) {
+    void show(const hotbox::View& view, int focus) {
         for (int i = 0; i < pages::kTextCount; i++) say(i, view.texts[at(i)]);
         for (int i = 0; i < pages::kSwitchCount; i++) write(switches_[at(i)], switchNow_[at(i)], view.switches[at(i)]);
         for (int i = 0; i < pages::kSizeCount; i++) write(sizes_[at(i)], sizeNow_[at(i)], std::round(view.sizes[at(i)]));
@@ -60,7 +60,7 @@ private:
         std::optional<std::string>& now = wordsNow_[at(slot)];
         if (now == words) return;
         const int turn = 1 - turnNow_[at(slot)];
-        const std::string label = std::string("larpdasher_") + pages::kTextNames[slot] + "_" + std::to_string(turn);
+        const std::string label = std::string("larphotbox_") + pages::kTextNames[slot] + "_" + std::to_string(turn);
         if (!textLabelSet(names::joaat(label), words.empty() ? " " : words.c_str())) return;
         DATABINDING::_DATABINDING_WRITE_DATA_INT(turns_[at(slot)], turn);
         turnNow_[at(slot)] = turn;

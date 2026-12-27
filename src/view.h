@@ -6,9 +6,9 @@
 #include <vector>
 
 #include "../build/pages.h"
-#include "rules/dash.h"
+#include "rules/driver.h"
 
-namespace dasher {
+namespace hotbox {
 
 // What the pages say about the world and the rules do not know.
 struct Surroundings {
@@ -92,23 +92,23 @@ inline std::string address(Point door, const std::string& street) {
 
 inline const char* tierName(Tier tier) {
     switch (tier) {
-        case Tier::Platinum: return "Platinum Dasher";
-        case Tier::Gold: return "Gold Dasher";
-        case Tier::Silver: return "Silver Dasher";
-        default: return "Dasher";
+        case Tier::RedHot: return "Red Hot driver";
+        case Tier::Hot: return "Hot driver";
+        case Tier::Warm: return "Warm driver";
+        default: return "Hotbox driver";
     }
 }
 
 class Painter {
 public:
-    Painter(const Dash& dash, const World& world, const Surroundings& around) : dash_(dash), world_(world), around_(around) {}
+    Painter(const Driver& driver, const World& world, const Surroundings& around) : driver_(driver), world_(world), around_(around) {}
 
     View paint() {
-        view_.page = static_cast<pages::Shown>(dash_.page());
+        view_.page = static_cast<pages::Shown>(driver_.page());
         zone(), shift(), order(), money(), rates(), bars();
         view_.buttons = buttons();
-        view_.on(Switch::BackInside) = dash_.backStaysInApp();
-        view_.on(Switch::BackOutside) = !dash_.backStaysInApp();
+        view_.on(Switch::BackInside) = driver_.backStaysInApp();
+        view_.on(Switch::BackOutside) = !driver_.backStaysInApp();
         return view_;
     }
 
@@ -138,15 +138,15 @@ private:
     }
 
     void shift() {
-        const Shift& s = dash_.shift();
+        const Shift& s = driver_.shift();
         text(Text::ShiftEarned) = dollars(s.earned);
         text(Text::ShiftDeliveries) = std::to_string(s.delivered);
         text(Text::ShiftAcceptance) = std::to_string(s.accepted) + " of " + std::to_string(s.offers);
         text(Text::ShiftTime) = duration(world_.seconds - s.startedAt);
-        text(Text::ShiftLine) = plural(s.delivered, "delivery", "deliveries") + ", " + dollars(s.earned) + " this dash";
-        const int64_t paid = dash_.deposited();
-        text(Text::Deposit) = paid > 0 ? wholeDollars(paid) + " is yours to spend. " + dollars(dash_.record.balance) + " stays in the app until next time."
-                                       : "Nothing to pay out this time. " + dollars(dash_.record.balance) + " stays in the app.";
+        text(Text::ShiftLine) = plural(s.delivered, "delivery", "deliveries") + ", " + dollars(s.earned) + " this shift";
+        const int64_t paid = driver_.deposited();
+        text(Text::Deposit) = paid > 0 ? wholeDollars(paid) + " is yours to spend. " + dollars(driver_.record.balance) + " stays in the app until next time."
+                                       : "Nothing to pay out this time. " + dollars(driver_.record.balance) + " stays in the app.";
     }
 
     std::string deadline(double secondsFromNow) const {
@@ -154,10 +154,10 @@ private:
     }
 
     void order() {
-        const Offer& o = dash_.offer();
+        const Offer& o = driver_.offer();
         if (o.dishes.empty()) return;
         const int items = static_cast<int>(o.dishes.size());
-        const bool byTime = dash_.mode() == Mode::ByTime;
+        const bool byTime = driver_.mode() == Mode::ByTime;
         text(Text::OfferPay) = byTime ? "Earn by Time" : dollars(o.guaranteed()) + (o.mayBeHigher() ? "+" : "");
         text(Text::OfferPayNote) = byTime ? dollars(kHourlyCents) + "/hr while you deliver, plus tips"
                                    : o.mayBeHigher() ? "Guaranteed (incl. tips), may be higher" : "Guaranteed (incl. tips)";
@@ -177,11 +177,11 @@ private:
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
         text(Text::PhotoHint) = "Show where you left it";
 
-        const double left = dash_.secondsUntilLate(world_);
+        const double left = driver_.secondsUntilLate(world_);
         text(Text::Deadline) = left >= 0 ? "Deliver by " + deadline(left) : "Late, due " + deadline(left);
         view_.on(Switch::Late) = left < 0;
         Point target;
-        if (dash_.target(target)) {
+        if (driver_.target(target)) {
             const float away = flatDistance(world_.player, target);
             text(Text::Away) = away < 160 ? std::to_string(static_cast<int>(away * 3.28f)) + " ft away" : miles(streetMiles(world_.player, target)) + " away";
         }
@@ -192,24 +192,24 @@ private:
         for (int i = 0; i < 4; i++) {
             const bool listed = i < items;
             view_.on(kListed[i]) = listed;
-            view_.on(kPacked[i]) = listed && dash_.orderReady();
+            view_.on(kPacked[i]) = listed && driver_.orderReady();
             if (listed) text(kDishes[i]) = std::string("1x  ") + menuOf(o.shop().food).dishes[o.dishes[static_cast<size_t>(i)]];
         }
-        view_.on(Switch::Ready) = dash_.orderReady();
-        text(Text::Kitchen) = dash_.orderReady() ? "Ready, bag is sealed" : "Still being prepared";
+        view_.on(Switch::Ready) = driver_.orderReady();
+        text(Text::Kitchen) = driver_.orderReady() ? "Ready, bag is sealed" : "Still being prepared";
         view_.on(Switch::NeedsPhoto) = atDoor();
-        view_.on(Switch::PhotoTaken) = dash_.photoTaken();
+        view_.on(Switch::PhotoTaken) = driver_.photoTaken();
     }
 
     void money() {
-        const Record& r = dash_.record;
-        const Receipt& paid = dash_.receipt();
+        const Record& r = driver_.record;
+        const Receipt& paid = driver_.receipt();
         text(Text::Week) = dollars(r.week);
         text(Text::Balance) = dollars(r.balance);
         text(Text::AllTime) = dollars(r.earned);
         text(Text::Lifetime) = std::to_string(r.lifetime);
-        text(Text::FastPay) = r.lastFastPayDay == world_.day ? "Used today. Come back tomorrow, or end a dash to be paid free of charge."
-                                                             : "Get your balance now for $1.99, once a day. Free when you end a dash.";
+        text(Text::FastPay) = r.lastFastPayDay == world_.day ? "Used today. Come back tomorrow, or go offline to be paid free of charge."
+                                                             : "Get your balance now for $1.99, once a day. Free when you go offline.";
         text(Text::PaidTotal) = dollars(paid.total());
         text(Text::PaidTime) = paid.onTime ? "Delivered on time" : "Delivered late";
         text(Text::PaidBase) = dollars(paid.basePay);
@@ -222,7 +222,7 @@ private:
     static int with(LastHundred rate, int value) { return rate.add(value), rate.percent(); }
 
     void rates() {
-        const Record& r = dash_.record;
+        const Record& r = driver_.record;
         char rating[16];
         std::snprintf(rating, sizeof(rating), "%.2f", r.rating());
         text(Text::Rating) = rating;
@@ -234,48 +234,48 @@ private:
         text(Text::Tier) = tierName(r.tier());
         text(Text::TierHint) = r.atRisk()       ? "Your account is at risk. Shape up."
                                : r.lifetime < 10 ? "Finish 10 deliveries to get a level"
-                               : r.tier() == Tier::Platinum ? "The top. Your mother is proud."
+                               : r.tier() == Tier::RedHot ? "The top. Your mother is proud."
                                                             : "Better rates bring a higher level";
         view_.on(Switch::AtRisk) = r.atRisk();
     }
 
     void bars() {
-        view_.size(Size::Countdown) = static_cast<float>(dash_.offerSecondsLeft(world_) / Dash::kOfferSeconds) * kBarWidth;
-        view_.size(Size::Condition) = static_cast<float>(std::max(0.02, dash_.condition())) * kBarWidth;
-        view_.on(Switch::Shaken) = dash_.condition() < 0.8;
+        view_.size(Size::Countdown) = static_cast<float>(driver_.offerSecondsLeft(world_) / Driver::kOfferSeconds) * kBarWidth;
+        view_.size(Size::Condition) = static_cast<float>(std::max(0.02, driver_.condition())) * kBarWidth;
+        view_.on(Switch::Shaken) = driver_.condition() < 0.8;
     }
 
-    bool atDoor() const { return dash_.offer().note().handoff == Handoff::LeaveAtDoor; }
+    bool atDoor() const { return driver_.offer().note().handoff == Handoff::LeaveAtDoor; }
     bool there(float reach) const {
         Point target;
-        return dash_.target(target) && flatDistance(world_.player, target) <= reach;
+        return driver_.target(target) && flatDistance(world_.player, target) <= reach;
     }
 
     std::vector<Button> buttons() const {
         constexpr bool kRed = true, kGrey = false;
         const Button unassign{"Unassign", Action::Unassign, kGrey};
-        switch (dash_.page()) {
-            case Page::Home: return {{"Dash", Action::Dash, kRed}, {"Earnings", Action::OpenEarnings, kGrey}, {"Ratings", Action::OpenRatings, kGrey}};
+        switch (driver_.page()) {
+            case Page::Home: return {{"Go online", Action::GoOnline, kRed}, {"Earnings", Action::OpenEarnings, kGrey}, {"Ratings", Action::OpenRatings, kGrey}};
             case Page::ChooseMode: return {{"Earn by Offer", Action::ByOffer, kRed}, {"Earn by Time", Action::ByTime, kGrey}};
-            case Page::Looking: return {{"Pause orders", Action::Pause, kGrey}, {"Earnings", Action::OpenEarnings, kGrey}, {"End dash", Action::EndDash, kGrey}};
-            case Page::Paused: return {{"Resume dash", Action::Resume, kRed}, {"End dash", Action::EndDash, kGrey}};
-            case Page::Offer: return {{"Accept  " + countdown(dash_.offerSecondsLeft(world_)), Action::Accept, kRed}, {"Decline", Action::Decline, kGrey}};
+            case Page::Looking: return {{"Pause orders", Action::Pause, kGrey}, {"Earnings", Action::OpenEarnings, kGrey}, {"Go offline", Action::GoOffline, kGrey}};
+            case Page::Paused: return {{"Resume", Action::Resume, kRed}, {"Go offline", Action::GoOffline, kGrey}};
+            case Page::Offer: return {{"Accept  " + countdown(driver_.offerSecondsLeft(world_)), Action::Accept, kRed}, {"Decline", Action::Decline, kGrey}};
             case Page::ConfirmDecline: return {{"Decline offer", Action::ReallyDecline, kRed}, {"Keep offer", Action::KeepOffer, kGrey}};
             case Page::ToStore:
-                if (there(Dash::kStoreReach)) return {{"Arrived at store", Action::ArrivedAtStore, kRed}, unassign};
+                if (there(Driver::kStoreReach)) return {{"Arrived at store", Action::ArrivedAtStore, kRed}, unassign};
                 return {{"Directions", Action::Directions, kRed}, unassign};
-            case Page::AtStore: return {{"Confirm pickup", Action::ConfirmPickup, dash_.orderReady()}, unassign};
+            case Page::AtStore: return {{"Confirm pickup", Action::ConfirmPickup, driver_.orderReady()}, unassign};
             case Page::ToCustomer:
-                if (there(Dash::kDoorReach)) return {{"Arrived at customer", Action::ArrivedAtCustomer, kRed}, unassign};
+                if (there(Driver::kDoorReach)) return {{"Arrived at customer", Action::ArrivedAtCustomer, kRed}, unassign};
                 return {{"Directions", Action::Directions, kRed}, unassign};
             case Page::AtCustomer:
-                if (atDoor() && !dash_.photoTaken()) return {{"Take photo", Action::TakePhoto, kRed}, unassign};
+                if (atDoor() && !driver_.photoTaken()) return {{"Take photo", Action::TakePhoto, kRed}, unassign};
                 return {{"Complete delivery", Action::CompleteDelivery, kRed}, unassign};
             case Page::ConfirmUnassign: return {{"Unassign order", Action::ReallyUnassign, kRed}, {"Keep order", Action::KeepOrder, kGrey}};
-            case Page::Paid: return {{"Keep dashing", Action::KeepDashing, kRed}, {"End dash", Action::EndDash, kGrey}};
+            case Page::Paid: return {{"Keep driving", Action::KeepDriving, kRed}, {"Go offline", Action::GoOffline, kGrey}};
             case Page::Ended: return {{"Done", Action::CloseSummary, kRed}};
             case Page::Earnings: {
-                const int64_t out = std::max<int64_t>(0, (dash_.record.balance - Dash::kFastPayFee) / 100);
+                const int64_t out = std::max<int64_t>(0, (driver_.record.balance - Driver::kFastPayFee) / 100);
                 return {{out ? "Cash out " + wholeDollars(out) : "Nothing to cash out", Action::FastPay, out > 0}, {"Back", Action::Back, kGrey}};
             }
             case Page::Ratings: return {{"Back", Action::Back, kGrey}};
@@ -283,12 +283,12 @@ private:
         return {};
     }
 
-    const Dash& dash_;
+    const Driver& driver_;
     const World& world_;
     const Surroundings& around_;
     View view_;
 };
 
-inline View paint(const Dash& dash, const World& world, const Surroundings& around) { return Painter(dash, world, around).paint(); }
+inline View paint(const Driver& driver, const World& world, const Surroundings& around) { return Painter(driver, world, around).paint(); }
 
-}  // namespace dasher
+}  // namespace hotbox

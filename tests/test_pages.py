@@ -8,13 +8,13 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "pages")]
 
-import dasher  # noqa: E402
+import hotbox  # noqa: E402
 import flow  # noqa: E402
 import kit  # noqa: E402
 import rbf  # noqa: E402
 import sample  # noqa: E402
 
-SCREEN = dasher.screen()
+SCREEN = hotbox.screen()
 
 
 def same(a, b):
@@ -35,15 +35,15 @@ def test_the_format_as_the_game_writes_it():
 
 
 def test_pages_follow_the_rules_order():
-    enum = re.search(r"enum class Page \{(.*?)\};", (ROOT / "src/rules/dash.h").read_text(), re.S).group(1)
+    enum = re.search(r"enum class Page \{(.*?)\};", (ROOT / "src/rules/driver.h").read_text(), re.S).group(1)
     rules = [name.strip() for name in enum.split(",") if name.strip()]
-    ours = ["".join(part.capitalize() for part in make.__name__.split("_")) for make in dasher.PAGES]
+    ours = ["".join(part.capitalize() for part in make.__name__.split("_")) for make in hotbox.PAGES]
     assert ours == [*rules, "Splash"]
 
 
 def test_nothing_sends_the_words_that_break_the_phone():
     parameters = {e.text for e in SCREEN.iter("HashParameter")}
-    assert parameters and all(p.startswith("LARPDASHER_") for p in parameters)
+    assert parameters and all(p.startswith("LARPHOTBOX_") for p in parameters)
 
 
 def test_names_are_unique_and_lower_case_when_bound():
@@ -58,7 +58,7 @@ def test_names_are_unique_and_lower_case_when_bound():
 def test_the_preview_has_words_for_every_slot():
     missing = {t for t in kit.names.texts if not t.startswith("button_")} - set(sample.WORDS)
     assert not missing
-    assert [len(b) for b in sample.BUTTON_WORDS[:-1]] == [dasher.BUTTONS_ON[m.__name__] for m in dasher.PAGES[:-1]]
+    assert [len(b) for b in sample.BUTTON_WORDS[:-1]] == [hotbox.BUTTONS_ON[m.__name__] for m in hotbox.PAGES[:-1]]
 
 
 def pixels(element, name):
@@ -66,10 +66,10 @@ def pixels(element, name):
     return float(found.get("value").split(":")[1]) if found is not None else None
 
 
-@pytest.mark.parametrize("index", range(len(dasher.PAGES) - 1), ids=[m.__name__ for m in dasher.PAGES[:-1]])
+@pytest.mark.parametrize("index", range(len(hotbox.PAGES) - 1), ids=[m.__name__ for m in hotbox.PAGES[:-1]])
 def test_a_page_keeps_clear_of_its_buttons(index):
-    name = dasher.PAGES[index].__name__
-    floor = dasher.button_area(dasher.BUTTONS_ON[name])
+    name = hotbox.PAGES[index].__name__
+    floor = hotbox.button_area(hotbox.BUTTONS_ON[name])
     panel = SCREEN.findall("Children/Item")[index]
     for part in panel.findall("Children/Item"):
         lines = 1

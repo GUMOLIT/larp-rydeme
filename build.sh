@@ -1,5 +1,5 @@
 #!/bin/sh
-# build/LarpDasher.asi, with mingw-w64. The SDK and Windows headers are compiled once.
+# build/LarpHotbox.asi, with mingw-w64. The SDK and Windows headers are compiled once.
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build/ready
@@ -10,4 +10,4 @@ if [ ! -e build/ready/game.h.gch ] || [ sdk/inc/natives.h -nt build/ready/game.h
     printf '#include <windows.h>\n#include <filesystem>\n#include <fstream>\n#include <string>\n#include "sdk/inc/natives.h"\n' > build/ready/game.h
     $CXX -x c++-header -o build/ready/game.h.gch build/ready/game.h
 fi
-$CXX -shared -static -s -include game.h -o build/LarpDasher.asi src/plugin.cpp sdk/lib/ViceHook.lib
+$CXX -shared -static -s -include game.h -o build/LarpHotbox.asi src/plugin.cpp sdk/lib/ViceHook.lib

@@ -6,7 +6,7 @@
 #include "offer.h"
 #include "record.h"
 
-namespace dasher {
+namespace hotbox {
 
 enum class Page {
     Home, ChooseMode, Looking, Paused, Offer, ConfirmDecline, ToStore, AtStore, ToCustomer, AtCustomer, ConfirmUnassign,
@@ -14,15 +14,15 @@ enum class Page {
 };
 
 enum class Action {
-    Dash, ByOffer, ByTime, OpenEarnings, OpenRatings, Accept, Decline, KeepOffer, ReallyDecline, Directions, ArrivedAtStore,
-    ConfirmPickup, ArrivedAtCustomer, TakePhoto, CompleteDelivery, Unassign, KeepOrder, ReallyUnassign, KeepDashing, Pause,
-    Resume, EndDash, FastPay, CloseSummary, Back,
+    GoOnline, ByOffer, ByTime, OpenEarnings, OpenRatings, Accept, Decline, KeepOffer, ReallyDecline, Directions, ArrivedAtStore,
+    ConfirmPickup, ArrivedAtCustomer, TakePhoto, CompleteDelivery, Unassign, KeepOrder, ReallyUnassign, KeepDriving, Pause,
+    Resume, GoOffline, FastPay, CloseSummary, Back,
 };
 
 enum class Event {
-    DashStarted, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, PickedUp, ReachedDoor, PhotoTaken,
+    WentOnline, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, PickedUp, ReachedDoor, PhotoTaken,
     Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, NothingToPayOut, PaidOutToday, RemovedFromByTime,
-    DashEnded, NoStoresNear,
+    WentOffline, NoStoresNear,
 };
 
 struct World {
@@ -47,19 +47,19 @@ struct Receipt {
     int total() const { return basePay + peakPay + tip; }
 };
 
-class Dash {
+class Driver {
 public:
     static constexpr double kOfferSeconds = 45;
     static constexpr float kStoreReach = 45, kDoorReach = 30;
     static constexpr int kFastPayFee = 199;
 
-    explicit Dash(uint64_t seed) : random_(seed) {}
+    explicit Driver(uint64_t seed) : random_(seed) {}
 
     Record record;
     double waitFactor = 1;  // of the time between offers
 
     Page page() const { return overlay_ != kNoOverlay ? static_cast<Page>(overlay_) : stage_; }
-    bool dashing() const { return stage_ != Page::Home && stage_ != Page::ChooseMode && stage_ != Page::Ended; }
+    bool online() const { return stage_ != Page::Home && stage_ != Page::ChooseMode && stage_ != Page::Ended; }
     bool hasOrder() const {
         return stage_ == Page::ToStore || stage_ == Page::AtStore || stage_ == Page::ToCustomer || stage_ == Page::AtCustomer;
     }
@@ -101,7 +101,7 @@ public:
 
     void press(Action action, const World& world) {
         switch (action) {
-            case Action::Dash:
+            case Action::GoOnline:
                 if (stage_ == Page::Home) stage_ = Page::ChooseMode;
                 break;
             case Action::ByOffer: start(Mode::ByOffer, world); break;
@@ -123,7 +123,7 @@ public:
             case Action::ArrivedAtCustomer: arriveAtDoor(world); break;
             case Action::TakePhoto: takePhoto(world); break;
             case Action::CompleteDelivery: deliver(world); break;
-            case Action::KeepDashing:
+            case Action::KeepDriving:
                 if (stage_ == Page::Paid) look(world);
                 break;
             case Action::Pause:
@@ -132,7 +132,7 @@ public:
             case Action::Resume:
                 if (stage_ == Page::Paused) look(world);
                 break;
-            case Action::EndDash: end(); break;
+            case Action::GoOffline: end(); break;
             case Action::FastPay: fastPay(world); break;
             case Action::CloseSummary:
                 if (stage_ == Page::Ended) stage_ = Page::Home;
@@ -141,7 +141,7 @@ public:
         }
     }
 
-    // Whether Back stays in the app. FALSE: it leaves it, and a dash goes on in the background.
+    // Whether Back stays in the app. FALSE: it leaves it, and a shift goes on in the background.
     bool backStaysInApp() const { return overlay_ != kNoOverlay || stage_ == Page::ChooseMode || stage_ == Page::Ended; }
 
     std::vector<Event> takeEvents() {
@@ -169,7 +169,7 @@ private:
         shift_.startedAt = world.seconds;
         declines_ = 0;
         warnedNoStores_ = false;
-        tell(Event::DashStarted);
+        tell(Event::WentOnline);
         look(world);
     }
 
@@ -212,7 +212,7 @@ private:
         countDecline(world);
     }
 
-    // Earn by Time allows one refusal; the second one ends the mode, and with it the dash.
+    // Earn by Time allows one refusal; the second one ends the mode, and with it the shift.
     void countDecline(const World& world) {
         if (mode_ == Mode::ByTime && ++declines_ >= 2) {
             tell(Event::RemovedFromByTime);
@@ -296,12 +296,12 @@ private:
         if (stage_ == Page::Looking || stage_ == Page::Paused || stage_ == Page::Paid) finish();
     }
 
-    // Everything earned goes to the wallet at the end of the dash, free of charge.
+    // Everything earned goes to the wallet when the driver goes offline, free of charge.
     void finish() {
         overlay_ = kNoOverlay;
         stage_ = Page::Ended;
         payOut(0);
-        tell(Event::DashEnded);
+        tell(Event::WentOffline);
     }
 
     void fastPay(const World& world) {
@@ -331,4 +331,4 @@ private:
     bool ready_ = false, photo_ = false, warnedNoStores_ = false;
 };
 
-}  // namespace dasher
+}  // namespace hotbox

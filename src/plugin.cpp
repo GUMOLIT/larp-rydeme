@@ -1,4 +1,4 @@
-// Dasher: food deliveries for the people of Leonida, as an app on the in-game phone.
+// Hotbox: food deliveries for the people of Leonida, as an app on the in-game phone.
 #include <windows.h>
 
 #include <string>
@@ -19,8 +19,8 @@ HMODULE g_module = nullptr;
 bool g_hooked = false;
 
 struct Settings {
-    float wait = configGetFloat("dash", "wait_between_offers", 1);
-    bool payIntoBank = configGetBool("dash", "pay_into_bank", TRUE);
+    float wait = configGetFloat("offers", "wait_between_offers", 1);
+    bool payIntoBank = configGetBool("pay", "into_bank", TRUE);
     bool sound = configGetBool("phone", "sound", TRUE);
     float volume = configGetFloat("phone", "volume", 0.5f);
     Errand::Wishes errand{configGetBool("world", "route", TRUE) != FALSE, configGetBool("world", "bag", TRUE) != FALSE,
@@ -34,9 +34,9 @@ void log(const std::string& words) {
 
 class App {
 public:
-    App() : dash_(GetTickCount64()), errand_(settings_.errand), buzz_(g_module, settings_.sound, settings_.volume), file_(g_module) {
-        if (!file_.load(dash_.record)) log("The record could not be read. It is kept as .bad, and a new one begins.");
-        dash_.waitFactor = std::clamp(static_cast<double>(settings_.wait), 0.05, 20.0);
+    App() : driver_(GetTickCount64()), errand_(settings_.errand), buzz_(g_module, settings_.sound, settings_.volume), file_(g_module) {
+        if (!file_.load(driver_.record)) log("The record could not be read. It is kept as .bad, and a new one begins.");
+        driver_.waitFactor = std::clamp(static_cast<double>(settings_.wait), 0.05, 20.0);
     }
 
     bool begin() {
@@ -49,14 +49,14 @@ public:
         if (!measure()) return;
         for (const phone::Message& message : phone_watch::take()) listener_.hear(message, now_);
         for (const phone::Press press : listener_.takePresses()) answer(press);
-        dash_.tick(world_);
-        errand_.follow(dash_, world_, player_);
-        if (dash_.hasFood()) dash_.shake(jolts_.feel(ride()));
+        driver_.tick(world_);
+        errand_.follow(driver_, world_, player_);
+        if (driver_.hasFood()) driver_.shake(jolts_.feel(ride()));
         else jolts_.forget();
-        for (const dasher::Event event : dash_.takeEvents()) tell(event);
+        for (const hotbox::Event event : driver_.takeEvents()) tell(event);
         publisher_.tileFocused(listener_.tileFocused());
         around_.storeStreet = errand_.storeStreet, around_.doorStreet = errand_.doorStreet;
-        const dasher::View& view = screen_.paint(dash_, world_, around_, now_);
+        const hotbox::View& view = screen_.paint(driver_, world_, around_, now_);
         publisher_.show(view, screen_.focus(now_));
     }
 
@@ -97,7 +97,7 @@ private:
         return year * 372 + month * 31 + CLOCK::GET_CLOCK_DAY_OF_MONTH();
     }
 
-    dasher::Jolts::Ride ride() const {
+    hotbox::Jolts::Ride ride() const {
         return {now_, ENTITY::GET_ENTITY_SPEED(player_), !world_.onFoot, PED::IS_PED_RAGDOLL(player_) != FALSE, ENTITY::IS_ENTITY_IN_WATER(player_) != FALSE};
     }
 
@@ -105,17 +105,17 @@ private:
         if (press == phone::Press::Opened) buzz_.badge(phone::kAppId, false);
         const auto action = screen_.meaning(press, now_);
         if (!action) return;
-        if (*action == dasher::Action::Directions) errand_.lead(dash_), buzz_.say("Route set on the map");
-        dash_.press(*action, world_);
+        if (*action == hotbox::Action::Directions) errand_.lead(driver_), buzz_.say("Route set on the map");
+        driver_.press(*action, world_);
     }
 
-    void tell(dasher::Event event) {
-        using dasher::Event;
+    void tell(hotbox::Event event) {
+        using hotbox::Event;
         const bool looking = listener_.open();
         switch (event) {
             case Event::OfferArrived:
                 if (looking) break;
-                buzz_.order("New order from " + std::string(dash_.offer().shop().name) + ". Open the phone within 45 seconds.", 12);
+                buzz_.order("New order from " + std::string(driver_.offer().shop().name) + ". Open the phone within 45 seconds.", 12);
                 buzz_.badge(phone::kAppId, true);
                 break;
             case Event::OfferExpired:
@@ -128,8 +128,8 @@ private:
                 break;
             case Event::PhotoTaken: errand_.putBagDown(world_, player_); break;
             case Event::Delivered:
-                if (dash_.offer().note().handoff == dasher::Handoff::HandItToMe)
-                    hudSubtitle((std::string(dash_.offer().who().name) + ": " + thanks(dash_.receipt().stars)).c_str(), 3500);
+                if (driver_.offer().note().handoff == hotbox::Handoff::HandItToMe)
+                    hudSubtitle((std::string(driver_.offer().who().name) + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
             case Event::TooFar: buzz_.say("You're not there yet. Go to the marker."); break;
@@ -138,16 +138,16 @@ private:
             case Event::PhotoFirst: buzz_.say("Take a photo of the order first"); break;
             case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet"); break;
             case Event::PaidOutToday: buzz_.say("You used Fast Pay today. Try again tomorrow."); break;
-            case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. Your dash is over."); break;
+            case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. You are offline."); break;
             case Event::NoStoresNear: buzz_.say("No restaurants nearby. Drive towards town."); break;
-            case Event::DashStarted:
+            case Event::WentOnline:
             case Event::OfferDeclined:
             case Event::PickedUp:
             case Event::ReachedDoor:
             case Event::Unassigned:
-            case Event::DashEnded: break;
+            case Event::WentOffline: break;
         }
-        if (!file_.save(dash_.record)) log("The record could not be saved.");
+        if (!file_.save(driver_.record)) log("The record could not be saved.");
     }
 
     static const char* thanks(int stars) {
@@ -155,18 +155,18 @@ private:
     }
 
     void payOut() {
-        const int64_t amount = dash_.deposited();
+        const int64_t amount = driver_.deposited();
         if ((settings_.payIntoBank && moneyAdd(VH_MONEY_CHECKING, amount)) || moneyAdd(VH_MONEY_WALLET, amount)) return;
-        dash_.record.balance += amount * 100;
+        driver_.record.balance += amount * 100;
         log("The game took no money, so it stays in the app.");
     }
 
     Settings settings_;
-    dasher::Dash dash_;
-    dasher::Screen screen_;
-    dasher::World world_;
-    dasher::Surroundings around_;
-    dasher::Jolts jolts_;
+    hotbox::Driver driver_;
+    hotbox::Screen screen_;
+    hotbox::World world_;
+    hotbox::Surroundings around_;
+    hotbox::Jolts jolts_;
     phone::Listener listener_;
     Publisher publisher_;
     Errand errand_;
@@ -182,11 +182,12 @@ void reportLayouts() {
     if (told) return;
     const char* launcher = layout_hook::launcherProblem.load();
     const char* home = layout_hook::homeProblem.load();
-    if (!launcher && !home && !layout_hook::homeDone) return;
+    const bool settled = (launcher || layout_hook::launcherDone) && (home || launcher || layout_hook::homeDone);
+    if (!settled) return;
     told = true;
     if (launcher) log(std::string("The phone's launcher was left as it is: ") + launcher);
     if (home) log(std::string("The phone's home screen was left as it is: ") + home);
-    if (layout_hook::homeDone) log("The app is on the phone.");
+    if (layout_hook::homeDone && layout_hook::launcherDone) log("The app is on the phone.");
 }
 
 void scriptMain() {
@@ -199,7 +200,8 @@ void scriptMain() {
         log("This ViceHook can't add a phone app, so it stays off.");
         for (;;) scriptWait(60000);
     }
-    log("Dasher is ready.");
+    log(std::string("Hotbox is ready. Launcher ") + (layout_hook::launcherDone ? "changed" : "not read yet") + ", home screen " +
+        (layout_hook::homeDone ? "changed" : "not read yet") + ".");
     for (;;) {
         reportLayouts();
         app.step();

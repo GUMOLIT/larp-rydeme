@@ -5,7 +5,7 @@
 #include "phone_events.h"
 #include "view.h"
 
-namespace dasher {
+namespace hotbox {
 
 class Screen {
 public:
@@ -16,8 +16,8 @@ public:
     bool splash(double now) const { return now < splashUntil_; }
 
     // The page to show now. Call it after the rules moved on.
-    const View& paint(const Dash& dash, const World& world, const Surroundings& around, double now) {
-        view_ = dasher::paint(dash, world, around);
+    const View& paint(const Driver& driver, const World& world, const Surroundings& around, double now) {
+        view_ = hotbox::paint(driver, world, around);
         if (splash(now)) view_.page = pages::Shown::Splash, view_.buttons.clear();
         for (int i = 0; i < pages::kButtons; i++) paintButton(i);
         if (view_.page != page_) {
@@ -65,4 +65,4 @@ private:
     bool byPress_ = false;
 };
 
-}  // namespace dasher
+}  // namespace hotbox
