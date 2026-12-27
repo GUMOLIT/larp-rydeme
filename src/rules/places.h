@@ -14,6 +14,11 @@ inline constexpr float kStreetFactor = 1.35f;
 inline constexpr float kMetresPerMile = 1609.344f;
 inline float streetMiles(Point a, Point b) { return flatDistance(a, b) * kStreetFactor / kMetresPerMile; }
 
+inline int houseNumber(Point door) {
+    const auto mixed = static_cast<unsigned>(std::lround(std::fabs(door.x) * 7 + std::fabs(door.y) * 13));
+    return 100 + static_cast<int>(mixed % 890) * 10 + static_cast<int>(mixed % 5) * 2 + 1;
+}
+
 enum class Food { Burgers, Chicken, Tacos, Waffles, Deli, Seafood, Ramen, Diner };
 
 struct Merchant {

@@ -75,6 +75,7 @@ public:
 
     double offerSecondsLeft(const World& world) const { return std::max(0.0, offerEnds_ - world.seconds); }
     double secondsUntilLate(const World& world) const { return dueAt_ - world.seconds; }
+    double dueAt() const { return dueAt_; }
 
     // Where the map should lead: the store, then the customer.
     bool target(Point& out) const {
@@ -189,6 +190,7 @@ private:
         overlay_ = kNoOverlay;
         stage_ = Page::Offer;
         offerEnds_ = world.seconds + kOfferSeconds;
+        dueAt_ = offerEnds_ + offer_.secondsAllowed;
         shift_.offers++;
         tell(Event::OfferArrived);
     }
@@ -199,7 +201,6 @@ private:
         record.accepted.add(1);
         shift_.accepted++;
         stage_ = Page::ToStore;
-        dueAt_ = world.seconds + offer_.secondsAllowed;
         ready_ = photo_ = false;
         condition_ = 1;
         tell(Event::OfferAccepted);

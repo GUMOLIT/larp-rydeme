@@ -5,7 +5,7 @@ using namespace hotbox;
 
 namespace {
 View look(const Driver& driver, const World& world) {
-    static const Surroundings around{"Ocean Drive", "Flagler Street", "Washington Avenue", 23, 50, 2};
+    static const Surroundings around{"Ocean Drive", "Flagler Street", "Washington Avenue", 23, 50, 24 * 60 + 5};
     return paint(driver, world, around);
 }
 
@@ -59,6 +59,20 @@ TEST("every page has the buttons its layout has room for") {
         CHECK(w.press(Action::CloseSummary));
         CHECK(w.driver.page() == Page::Home);
     }
+}
+
+TEST("an order keeps its address and its due time to the end") {
+    Walk w(5);
+    w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200);
+    const double due = w.driver.dueAt();
+    w.pass(20), w.press(Action::Accept), w.driver.target(w.world.player), w.press(Action::ArrivedAtStore), w.pass(60), w.press(Action::ConfirmPickup);
+    const std::string before = look(w.driver, w.world).text(pages::Text::DoorPlace);
+    Point door;
+    w.driver.target(door), door.x += 12, door.y -= 9, w.driver.placeTarget(door);
+    CHECK(look(w.driver, w.world).text(pages::Text::DoorPlace) == before);
+    CHECK(before.find("Washington Avenue") != std::string::npos);
+    CHECK(w.driver.dueAt() == due);
+    CHECK(look(w.driver, w.world).text(pages::Text::Deadline) == "Deliver by 12:05 AM");
 }
 
 TEST("only one of the two Backs is on") {

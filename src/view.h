@@ -14,7 +14,7 @@ namespace hotbox {
 struct Surroundings {
     std::string streetHere, storeStreet, doorStreet;
     int hour = 12, minute = 0;
-    double secondsPerGameMinute = 2;
+    int dueMinute = 0;  // of the day
 };
 
 struct Button {
@@ -81,15 +81,6 @@ inline std::string duration(double seconds) {
 }
 
 // The same yard always has the same number.
-inline int houseNumber(Point door) {
-    const auto mixed = static_cast<unsigned>(std::lround(std::fabs(door.x) * 7 + std::fabs(door.y) * 13));
-    return 100 + static_cast<int>(mixed % 890) * 10 + static_cast<int>(mixed % 5) * 2 + 1;
-}
-
-inline std::string address(Point door, const std::string& street) {
-    return std::to_string(houseNumber(door)) + " " + (street.empty() ? "Unnamed Road" : street);
-}
-
 inline const char* tierName(Tier tier) {
     switch (tier) {
         case Tier::RedHot: return "Red Hot driver";
@@ -122,7 +113,7 @@ private:
     void zone() {
         const Demand demand = demandAt(world_.hour);
         const bool stores = !storesNear(world_.player).empty();
-        text(Text::Zone) = "LEONIDA: " + (around_.streetHere.empty() ? "Off the map" : around_.streetHere);
+        text(Text::Zone) = around_.streetHere.empty() ? "Leonida" : around_.streetHere;
         text(Text::Busy) = !stores ? "No stores" : demand == Demand::VeryBusy ? "Very Busy" : demand == Demand::Busy ? "Busy" : "Not busy";
         view_.on(Switch::VeryBusy) = stores && demand == Demand::VeryBusy;
         text(Text::Headline) = !stores                     ? "Drive to a busier part of town"
@@ -149,10 +140,6 @@ private:
                                        : "Nothing to pay out this time. " + dollars(driver_.record.balance) + " stays in the app.";
     }
 
-    std::string deadline(double secondsFromNow) const {
-        return clock(around_.hour * 60 + around_.minute + static_cast<int>(std::lround(secondsFromNow / around_.secondsPerGameMinute)));
-    }
-
     void order() {
         const Offer& o = driver_.offer();
         if (o.dishes.empty()) return;
@@ -165,20 +152,20 @@ private:
         text(Text::OfferStore) = o.shop().name;
         text(Text::OfferItems) = "Pickup, " + plural(items, "item", "items");
         text(Text::OfferDropoff) = atDoor() ? "Leave it at the door" : "Hand it to the customer";
-        text(Text::OfferDeadline) = "Deliver by " + deadline(o.secondsAllowed);
+        text(Text::OfferDeadline) = "Deliver by " + clock(around_.dueMinute);
 
         text(Text::Customer) = o.who().name;
         text(Text::ItemCount) = plural(items, "item", "items");
         text(Text::StoreName) = o.shop().name;
         text(Text::StorePlace) = around_.storeStreet.empty() ? "See the map" : around_.storeStreet;
-        text(Text::DoorPlace) = address(o.door, around_.doorStreet);
+        text(Text::DoorPlace) = around_.doorStreet.empty() ? "See the map" : std::to_string(o.houseNumber) + " " + around_.doorStreet;
         text(Text::StoreTip) = "Go in and show the order. Keep it upright on the way: bumps cost you stars.";
         text(Text::Handoff) = atDoor() ? "Leave it at the door" : "Hand it to the customer";
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
         text(Text::PhotoHint) = "Show where you left it";
 
         const double left = driver_.secondsUntilLate(world_);
-        text(Text::Deadline) = left >= 0 ? "Deliver by " + deadline(left) : "Late, due " + deadline(left);
+        text(Text::Deadline) = (left >= 0 ? "Deliver by " : "Late, due ") + clock(around_.dueMinute);
         view_.on(Switch::Late) = left < 0;
         Point target;
         if (driver_.target(target)) {

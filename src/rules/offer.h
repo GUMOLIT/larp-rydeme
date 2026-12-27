@@ -32,6 +32,7 @@ inline double averageWaitSeconds(Demand demand) {
 struct Offer {
     int merchant = 0, customer = 0, instruction = 0;
     Point store, door;
+    int houseNumber = 0;
     std::vector<int> dishes;
     float miles = 0;           // from the driver by the store to the customer
     int basePay = 0, peakPay = 0, tip = 0;  // cents
@@ -91,6 +92,7 @@ inline bool makeOffer(Random& random, Point player, int hour, Mode mode, Offer& 
     const Point first = kAddresses[doors[random.below(static_cast<int>(doors.size()))]];
     const Point second = kAddresses[doors[random.below(static_cast<int>(doors.size()))]];
     offer.door = flatDistance(offer.store, first) < flatDistance(offer.store, second) ? first : second;
+    offer.houseNumber = houseNumber(offer.door);
     offer.customer = random.below(kCustomerCount);
     offer.instruction = random.below(kInstructionCount);
     for (int left = random.between(1, 4), dish = random.below(kDishesPerMenu); left > 0; left--, dish = (dish + 1) % kDishesPerMenu)

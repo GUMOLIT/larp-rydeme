@@ -42,6 +42,7 @@ public:
     bool begin() {
         if (!phone_watch::begin() || !phoneAppAdd(phone::kAppId, names::name64(icon()))) return false;
         publisher_.begin();
+        errand_.removeForgottenBag();
         return true;
     }
 
@@ -56,6 +57,7 @@ public:
         for (const hotbox::Event event : driver_.takeEvents()) tell(event);
         publisher_.tileFocused(listener_.tileFocused());
         around_.storeStreet = errand_.storeStreet, around_.doorStreet = errand_.doorStreet;
+        setDueTime();
         const hotbox::View& view = screen_.paint(driver_, world_, around_, now_);
         publisher_.show(view, screen_.focus(now_));
     }
@@ -83,13 +85,20 @@ private:
         world_.onFoot = !PED::IS_PED_IN_ANY_VEHICLE(player_, FALSE, FALSE, FALSE);
         around_.hour = world_.hour = CLOCK::GET_CLOCK_HOURS();
         around_.minute = CLOCK::GET_CLOCK_MINUTES();
-        around_.secondsPerGameMinute = std::max(0.1, CLOCK::GET_MILLISECONDS_PER_GAME_MINUTE() / 1000.0);
         if (now_ >= nextSlowLook_) {
             nextSlowLook_ = now_ + 1;
             world_.day = today();
-            around_.streetHere = Errand::streetAt(world_.player);
+            around_.streetHere = street::nameNear(world_.player);
         }
         return true;
+    }
+
+    // Once for each order: a time that is worked out again wanders with the rounding of the game's clock.
+    void setDueTime() {
+        if (driver_.dueAt() == dueAt_) return;
+        dueAt_ = driver_.dueAt();
+        const double secondsPerMinute = std::max(0.1, CLOCK::GET_MILLISECONDS_PER_GAME_MINUTE() / 1000.0);
+        around_.dueMinute = around_.hour * 60 + around_.minute + static_cast<int>(std::lround(driver_.secondsUntilLate(world_) / secondsPerMinute));
     }
 
     static int today() {
@@ -174,7 +183,7 @@ private:
     RecordFile file_;
     Ped player_;
     int lastTimer_ = 0;
-    double now_ = 0, nextSlowLook_ = 0;
+    double now_ = 0, nextSlowLook_ = 0, dueAt_ = 0;
 };
 
 void reportLayouts() {

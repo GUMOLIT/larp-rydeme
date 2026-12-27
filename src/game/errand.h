@@ -5,6 +5,7 @@
 #include "sdk/inc/natives.h"
 #include "../names.h"
 #include "../rules/driver.h"
+#include "street.h"
 
 class Errand {
 public:
@@ -14,17 +15,17 @@ public:
 
     explicit Errand(Wishes wishes) : wishes_(wishes) {}
 
+    void removeForgottenBag() {
+        wchar_t kept[64] = {};
+        Object bag;
+        if (GetEnvironmentVariableW(kBagHandle, kept, 64) && swscanf(kept, L"%llu %llu", &bag.a, &bag.b) == 2) remove(bag);
+        SetEnvironmentVariableW(kBagHandle, nullptr);
+    }
+
     std::string storeStreet, doorStreet;
 
     static Vector3 vec(hotbox::Point p) { return {p.x, p.y, p.z}; }
     static hotbox::Point point(Vector3 v) { return {v.x, v.y, v.z}; }
-
-    static std::string streetAt(hotbox::Point p) {
-        Hash street = 0, crossing = 0;
-        PATHFIND::GET_STREET_NAME_AT_COORD(vec(p), reinterpret_cast<Any>(&street), reinterpret_cast<Any>(&crossing));
-        char name[96] = {};
-        return street && textLabelGet(street, name, sizeof(name)) > 0 ? name : "";
-    }
 
     void follow(hotbox::Driver& driver, const hotbox::World& world, Ped player) {
         const Leg leg = driver.hasFood() ? Leg::Door : driver.hasOrder() ? Leg::Store : Leg::None;
@@ -73,7 +74,8 @@ private:
         nextLookAt_ = 0;
         hotbox::Point target;
         if (!driver.target(target)) return;
-        storeStreet = streetAt(driver.offer().store), doorStreet = streetAt(driver.offer().door);
+        storeStreet.clear(), doorStreet.clear();
+        nameStreets(driver);
         constexpr uint32_t kLabel = names::joaat("larphotbox_marker");
         textLabelSet(kLabel, leg == Leg::Store ? driver.offer().shop().name : driver.offer().who().name);
         marker_ = mapMarkerAdd(vec(target), VH_MARKER_OBJECTIVE);
@@ -81,11 +83,18 @@ private:
         if (wishes_.route) lead(driver);
     }
 
+    // The game may not know the roads far away yet, so an unnamed street is asked for again on arrival.
+    void nameStreets(const hotbox::Driver& driver) {
+        if (storeStreet.empty()) storeStreet = street::nameNear(driver.offer().store);
+        if (doorStreet.empty()) doorStreet = street::nameNear(driver.offer().door);
+    }
+
     // The map only says about where the door is. Near it the game knows where a person can stand.
     void findPlace(hotbox::Driver& driver, const hotbox::World& world) {
         hotbox::Point target;
         if (placed_ || world.seconds < nextLookAt_ || !driver.target(target) || flatDistance(world.player, target) > kLookFrom) return;
         nextLookAt_ = world.seconds + 1;
+        nameStreets(driver);
         Vector3 found;
         if (!PATHFIND::GET_SAFE_COORD_FOR_PED(vec(target), TRUE, reinterpret_cast<Any>(&found), 0)) return;
         const hotbox::Point at = point(found);
@@ -105,7 +114,14 @@ private:
             bag_ = {}, bagRefused_ = true;
             return;
         }
+        remember(bag_);
         ENTITY::ATTACH_ENTITY_TO_ENTITY(bag_, player, handOf(player), {0.06f, 0, -0.02f}, {}, FALSE, FALSE, FALSE, FALSE, 2);
+    }
+
+    // A reload of the plugins forgets the bag but leaves it in the hand, so the process keeps its handle.
+    static constexpr wchar_t kBagHandle[] = L"LARPHOTBOX_BAG";
+    static void remember(const Object& bag) {
+        SetEnvironmentVariableW(kBagHandle, (std::to_wstring(bag.a) + L" " + std::to_wstring(bag.b)).c_str());
     }
 
     static int handOf(Ped ped) {
