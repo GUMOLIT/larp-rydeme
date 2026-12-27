@@ -13,7 +13,8 @@ public:
         if (!wanted) return hide(), false;
         if (!shown()) show();
         PAD::DISABLE_CONTROL_ACTION(0, kEnterVehicle, TRUE);  // the same button, and beside a car it would win
-        return HUD::_UI_PROMPT_IS_JUST_PRESSED(handle_);
+        // A door with a lock to pick has a line for this button too, and may take the press from ours.
+        return HUD::_UI_PROMPT_IS_JUST_PRESSED(handle_) || PAD::IS_CONTROL_JUST_PRESSED(0, kInteract);
     }
 
 private:
