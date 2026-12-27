@@ -1,0 +1,104 @@
+#include "../src/names.h"
+#include "../src/phone_events.h"
+#include "../src/rules/jolt.h"
+#include "../src/screen.h"
+#include "check.h"
+
+using namespace dasher;
+using phone::Listener, phone::Press;
+
+TEST("names hash as the game hashes them") {
+    static_assert(names::joaat("examplephoneapp") == names::joaat("ExamplePhoneApp"));
+    CHECK(names::name64("player_story000_00") == 0x6B13B6B43F959856ull);
+    CHECK(names::name64("prop_am_gurney_01a") == 0x69A90EE1885248A2ull);
+    CHECK(names::name64("APP_ICON_DEFAULT") == 0x7F76BAFA77B67264ull && names::name64("app_icon_camera") == 0xC25D6A6B7CA1E49Full);
+    CHECK(names::boneTag("SKEL_HEAD") == 0x5226 && names::boneTag("skel_r_forearm") == 0xD3AB && names::boneTag("SKEL_PELVIS") == 0xDB88);
+}
+
+TEST("the app opens only from its own tile") {
+    Listener phone;
+    phone.hear({phone::kItemSelected, phone::kLaunchFocusedApp}, 1);
+    CHECK(!phone.open() && phone.takePresses().empty());
+    phone.hear({phone::kItemFocused, phone::kAppId}, 2);
+    CHECK(phone.tileFocused());
+    phone.hear({phone::kItemSelected, phone::kLaunchFocusedApp}, 3);
+    CHECK(phone.open() && !phone.tileFocused() && phone.takePresses() == std::vector<Press>{Press::Opened});
+    phone.hear({phone::kItemSelected, phone::kTempExitScreen}, 4);
+    CHECK(!phone.open());
+}
+
+TEST("a button seen twice at once is one press, and two presses are two") {
+    Listener phone;
+    phone.hear({phone::kItemSelected, phone::kButtonParameters[1]}, 1);
+    phone.hear({phone::kItemSelected, phone::kButtonParameters[1]}, 1.02);
+    phone.hear({phone::kItemSelected, phone::kButtonParameters[1]}, 1.5);
+    phone.hear({phone::kItemSelected, phone::kBackParameter}, 1.55);
+    CHECK((phone.takePresses() == std::vector<Press>{Press::Button1, Press::Button1, Press::Back}));
+}
+
+TEST("leaving for the home screen closes the app") {
+    Listener phone;
+    phone.hear({phone::kItemFocused, phone::kButtonParameters[0]}, 1);
+    CHECK(phone.open());
+    phone.hear({phone::kItemFocused, phone::kAppId}, 2);
+    CHECK(!phone.open() && phone.tileFocused());
+}
+
+TEST("the splash takes no presses, then the first page does") {
+    Dash dash(3);
+    World world;
+    world.player = {-1626, -497, 4};
+    Screen screen;
+    screen.meaning(Press::Opened, 10);
+    CHECK(screen.paint(dash, world, {}, 10).page == pages::Shown::Splash && screen.view().buttons.empty());
+    CHECK(!screen.meaning(Press::Button0, 10.2));
+    CHECK(screen.paint(dash, world, {}, 11).page == pages::Shown::Home);
+    CHECK(!screen.meaning(Press::Button0, 11.1));
+    CHECK(screen.meaning(Press::Button0, 12) == Action::Dash);
+    dash.press(Action::Dash, world), screen.paint(dash, world, {}, 12.01);
+    CHECK(screen.meaning(Press::Button0, 12.1) == Action::ByOffer);
+}
+
+TEST("an offer that comes under the thumb is not taken by the press") {
+    Dash dash(3);
+    World world;
+    world.player = {-1626, -497, 4};
+    Screen screen;
+    dash.press(Action::Dash, world), dash.press(Action::ByOffer, world);
+    screen.paint(dash, world, {}, 1);
+    world.seconds = 300, dash.tick(world);
+    CHECK(screen.paint(dash, world, {}, 300).page == pages::Shown::Offer);
+    CHECK(!screen.meaning(Press::Button0, 300.2) && screen.meaning(Press::Button0, 300.8) == Action::Accept);
+}
+
+TEST("the focus index moves once after each page change") {
+    Dash dash(3);
+    World world;
+    Screen screen;
+    screen.paint(dash, world, {}, 5);
+    CHECK(screen.focus(5) == 0 && screen.focus(5.1) == 1 && screen.focus(5.3) == 0);
+}
+
+TEST("a crash hurts the food and braking doesn't") {
+    Jolts jolts;
+    double seconds = 0, harm = 0;
+    float speed = 25;
+    const auto ride = [&](float to) { harm += jolts.feel({seconds += 1.0 / 60, speed = to, true, false, false}); };
+    ride(25);
+    while (speed > 0.2f) ride(speed - 10.f / 60);
+    CHECK(harm == 0);
+    ride(20), harm = 0, ride(4);
+    CHECK(harm > 0.3 && harm <= 0.5);
+}
+
+TEST("a fall and a swim count once") {
+    Jolts jolts;
+    jolts.feel({1, 2, false, false, false});
+    CHECK(jolts.feel({1.02, 2, false, true, false}) > 0.1);
+    CHECK(jolts.feel({1.04, 2, false, true, false}) == 0);
+    CHECK(jolts.feel({1.06, 2, false, true, true}) > 0.3);
+    jolts.forget();
+    CHECK(jolts.feel({1.08, 0, true, true, true}) == 0);
+}
+
+int main() { return runTests(); }
