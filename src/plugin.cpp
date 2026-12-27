@@ -1,0 +1,206 @@
+// Dasher: food deliveries for the people of Leonida, as an app on the in-game phone.
+#include <windows.h>
+
+#include <string>
+
+#include "game/buzz.h"
+#include "game/errand.h"
+#include "game/layout_hook.h"
+#include "game/phone_watch.h"
+#include "game/publisher.h"
+#include "game/record_file.h"
+#include "rules/jolt.h"
+#include "screen.h"
+
+namespace {
+
+HMODULE g_module = nullptr;
+bool g_hooked = false;
+
+struct Settings {
+    float wait = configGetFloat("dash", "wait_between_offers", 1);
+    bool payIntoBank = configGetBool("dash", "pay_into_bank", TRUE);
+    bool sound = configGetBool("phone", "sound", TRUE);
+    float volume = configGetFloat("phone", "volume", 0.5f);
+    Errand::Wishes errand{configGetBool("world", "route", TRUE) != FALSE, configGetBool("world", "bag", TRUE) != FALSE,
+                          configGetBool("world", "customers", TRUE) != FALSE};
+};
+
+void log(const std::string& words) {
+    const BOOL kept = modLog(words.c_str());
+    (void)kept;
+}
+
+class App {
+public:
+    App() : dash_(GetTickCount64()), errand_(settings_.errand), buzz_(g_module, settings_.sound, settings_.volume), file_(g_module) {
+        if (!file_.load(dash_.record)) log("The record could not be read. It is kept as .bad, and a new one begins.");
+        dash_.waitFactor = std::clamp(static_cast<double>(settings_.wait), 0.05, 20.0);
+    }
+
+    bool begin() {
+        if (!phone_watch::begin() || !phoneAppAdd(phone::kAppId, names::name64("app_icon_default"))) return false;
+        publisher_.begin();
+        return true;
+    }
+
+    void step() {
+        if (!measure()) return;
+        for (const phone::Message& message : phone_watch::take()) listener_.hear(message, now_);
+        for (const phone::Press press : listener_.takePresses()) answer(press);
+        dash_.tick(world_);
+        errand_.follow(dash_, world_, player_);
+        if (dash_.hasFood()) dash_.shake(jolts_.feel(ride()));
+        else jolts_.forget();
+        for (const dasher::Event event : dash_.takeEvents()) tell(event);
+        publisher_.tileFocused(listener_.tileFocused());
+        around_.storeStreet = errand_.storeStreet, around_.doorStreet = errand_.doorStreet;
+        const dasher::View& view = screen_.paint(dash_, world_, around_, now_);
+        publisher_.show(view, screen_.focus(now_));
+    }
+
+private:
+    // FALSE while there is no player to speak of: loading, or a black screen.
+    bool measure() {
+        const int timer = MISC::GET_GAME_TIMER();
+        const double passed = (timer - lastTimer_) / 1000.0;
+        lastTimer_ = timer;
+        if (passed < 0 || passed > 1) publisher_.forget();
+        else now_ += passed;
+        player_ = PLAYER::PLAYER_PED_ID();
+        if (!player_.valid() || !ENTITY::DOES_ENTITY_EXIST(player_) || CAM::IS_SCREEN_FADED_OUT()) return false;
+        world_.seconds = now_;
+        world_.player = Errand::point(ENTITY::GET_ENTITY_COORDS(player_, TRUE));
+        around_.hour = world_.hour = CLOCK::GET_CLOCK_HOURS();
+        around_.minute = CLOCK::GET_CLOCK_MINUTES();
+        around_.secondsPerGameMinute = std::max(0.1, CLOCK::GET_MILLISECONDS_PER_GAME_MINUTE() / 1000.0);
+        if (now_ >= nextSlowLook_) {
+            nextSlowLook_ = now_ + 1;
+            world_.day = today();
+            around_.streetHere = Errand::streetAt(world_.player);
+        }
+        return true;
+    }
+
+    static int today() {
+        const int month = CLOCK::GET_CLOCK_MONTH(), year = CLOCK::GET_CLOCK_YEAR();
+        return year * 372 + month * 31 + CLOCK::GET_CLOCK_DAY_OF_MONTH();
+    }
+
+    dasher::Jolts::Ride ride() const {
+        const bool driving = PED::IS_PED_IN_ANY_VEHICLE(player_, FALSE, FALSE, FALSE) != FALSE;
+        return {now_, ENTITY::GET_ENTITY_SPEED(player_), driving, PED::IS_PED_RAGDOLL(player_) != FALSE, ENTITY::IS_ENTITY_IN_WATER(player_) != FALSE};
+    }
+
+    void answer(phone::Press press) {
+        if (press == phone::Press::Opened) buzz_.badge(phone::kAppId, false);
+        const auto action = screen_.meaning(press, now_);
+        if (!action) return;
+        if (*action == dasher::Action::Directions) errand_.lead(dash_), buzz_.say("Route set on the map");
+        dash_.press(*action, world_);
+    }
+
+    void tell(dasher::Event event) {
+        using dasher::Event;
+        const bool looking = listener_.open();
+        switch (event) {
+            case Event::OfferArrived:
+                if (looking) break;
+                buzz_.order("New order from " + std::string(dash_.offer().shop().name) + ". Open the phone within 45 seconds.", 12);
+                buzz_.badge(phone::kAppId, true);
+                break;
+            case Event::OfferExpired:
+                buzz_.clear();
+                if (!looking) buzz_.say("You missed an offer");
+                break;
+            case Event::OfferAccepted: buzz_.clear(); break;
+            case Event::OrderReady:
+                if (!looking) buzz_.say("The order is ready");
+                break;
+            case Event::PhotoTaken: errand_.putBagDown(world_, player_); break;
+            case Event::Delivered:
+                if (dash_.offer().note().handoff == dasher::Handoff::HandItToMe) errand_.handOver(world_);
+                break;
+            case Event::Deposited: payOut(); break;
+            case Event::TooFar: buzz_.say("You're not there yet. Go to the marker."); break;
+            case Event::StillCooking: buzz_.say("The kitchen is still working on it"); break;
+            case Event::PhotoFirst: buzz_.say("Take a photo of the order first"); break;
+            case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet"); break;
+            case Event::PaidOutToday: buzz_.say("You used Fast Pay today. Try again tomorrow."); break;
+            case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. Your dash is over."); break;
+            case Event::NoStoresNear: buzz_.say("No restaurants nearby. Drive towards town."); break;
+            case Event::DashStarted:
+            case Event::OfferDeclined:
+            case Event::PickedUp:
+            case Event::ReachedDoor:
+            case Event::Unassigned:
+            case Event::DashEnded: break;
+        }
+        if (!file_.save(dash_.record)) log("The record could not be saved.");
+    }
+
+    void payOut() {
+        const int64_t amount = dash_.deposited();
+        if ((settings_.payIntoBank && moneyAdd(VH_MONEY_CHECKING, amount)) || moneyAdd(VH_MONEY_WALLET, amount)) return;
+        dash_.record.balance += amount * 100;
+        log("The game took no money, so it stays in the app.");
+    }
+
+    Settings settings_;
+    dasher::Dash dash_;
+    dasher::Screen screen_;
+    dasher::World world_;
+    dasher::Surroundings around_;
+    dasher::Jolts jolts_;
+    phone::Listener listener_;
+    Publisher publisher_;
+    Errand errand_;
+    Buzz buzz_;
+    RecordFile file_;
+    Ped player_;
+    int lastTimer_ = 0;
+    double now_ = 0, nextSlowLook_ = 0;
+};
+
+void reportLayouts() {
+    static bool told = false;
+    if (told) return;
+    const char* launcher = layout_hook::launcherProblem.load();
+    const char* home = layout_hook::homeProblem.load();
+    if (!launcher && !home && !layout_hook::homeDone) return;
+    told = true;
+    if (launcher) log(std::string("The phone's launcher was left as it is: ") + launcher);
+    if (home) log(std::string("The phone's home screen was left as it is: ") + home);
+    if (layout_hook::homeDone) log("The app is on the phone.");
+}
+
+void scriptMain() {
+    if (!g_hooked && !layout_hook::launcherIsOurs()) {
+        log("This is not the game build the app knows (Xbox Series 1.0.2.1), so it stays off.");
+        for (;;) scriptWait(60000);
+    }
+    static App app;
+    if (!app.begin()) {
+        log("This ViceHook can't add a phone app, so it stays off.");
+        for (;;) scriptWait(60000);
+    }
+    log("Dasher is ready.");
+    for (;;) {
+        reportLayouts();
+        app.step();
+        scriptWait(0);
+    }
+}
+
+}  // namespace
+
+BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
+    if (reason == DLL_PROCESS_ATTACH) {
+        g_module = module;
+        g_hooked = layout_hook::install(module);
+        scriptRegister(module, scriptMain);
+    } else if (reason == DLL_PROCESS_DETACH) {
+        scriptUnregister(module);
+    }
+    return TRUE;
+}

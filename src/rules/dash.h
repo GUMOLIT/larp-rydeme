@@ -55,6 +55,7 @@ public:
     explicit Dash(uint64_t seed) : random_(seed) {}
 
     Record record;
+    double waitFactor = 1;  // of the time between offers
 
     Page page() const { return overlay_ != kNoOverlay ? static_cast<Page>(overlay_) : stage_; }
     bool dashing() const { return stage_ != Page::Home && stage_ != Page::ChooseMode && stage_ != Page::Ended; }
@@ -173,7 +174,7 @@ private:
 
     void look(const World& world) {
         stage_ = Page::Looking;
-        nextOfferAt_ = world.seconds + averageWaitSeconds(demandAt(world.hour)) * random_.between(0.4, 1.6);
+        nextOfferAt_ = world.seconds + averageWaitSeconds(demandAt(world.hour)) * waitFactor * random_.between(0.4, 1.6);
     }
 
     void receiveOffer(const World& world) {
