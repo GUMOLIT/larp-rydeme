@@ -159,7 +159,7 @@ private:
         text(Text::StoreName) = o.shop().name;
         text(Text::StorePlace) = around_.storeStreet.empty() ? "See the map" : around_.storeStreet;
         text(Text::DoorPlace) = around_.doorStreet.empty() ? "See the map" : o.onCorner() ? around_.doorStreet : std::to_string(o.houseNumber) + " " + around_.doorStreet;
-        text(Text::StoreTip) = "Go in and show the order. Keep it upright on the way: bumps cost you stars.";
+        text(Text::StoreTip) = "The bag waits on the table outside. Keep it upright on the way: bumps cost you stars.";
         text(Text::Handoff) = handoffWords();
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
         text(Text::PhotoHint) = "Show where you left it";

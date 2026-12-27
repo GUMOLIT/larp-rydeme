@@ -55,7 +55,7 @@ WORDS = {
     "door_place": "Washington Avenue & 14th Street",
     "customer": "Kayleigh U.",
     "item_count": "3 items",
-    "store_tip": "Go to the counter and show the order. Put it in a hot bag if you own one.",
+    "store_tip": "The bag waits on the table outside. Keep it upright on the way: bumps cost you stars.",
     "dish_0": "1x  Spicy chicken sandwich",
     "dish_1": "2x  10 pc. bucket",
     "dish_2": "1x  Waffle, burnt on purpose",
