@@ -6,6 +6,7 @@
 #include "../names.h"
 #include "../rules/driver.h"
 #include "customer.h"
+#include "neighbours.h"
 #include "order_bag.h"
 #include "prompt.h"
 #include "route.h"
@@ -40,9 +41,10 @@ public:
         const Leg leg = driver.hasFood() ? Leg::Door : driver.hasOrder() ? Leg::Store : Leg::None;
         if (leg != leg_) begin(leg, driver);
         clearTable(world);
-        if (leg == Leg::None) return;
+        if (leg == Leg::None) return neighbours_.asUsual();
         findPlace(driver, world);
         if (leg == Leg::Door) followBag(driver, world), meet(driver, world, player);
+        greetNeighbours(driver, world, player);
     }
 
     void lead(const hotbox::Driver& driver) {
@@ -59,6 +61,7 @@ private:
     static constexpr float kCustomerFrom = 70;
     static constexpr float kTableHeight = 0.74f;
     static constexpr float kLeftBehind = 12;
+    static constexpr float kYard = 25;
 
     void begin(Leg leg, const hotbox::Driver& driver) {
         if (marker_) mapMarkerRemove(marker_), marker_ = 0;
@@ -108,6 +111,7 @@ private:
     }
 
     void setTable(Vector3 at) {
+        if (table_.valid() && ENTITY::DOES_ENTITY_EXIST(table_) && flatDistance(point(at), tableAt_) < 5) return;
         remove(table_);
         if (!spawnObject(names::name64("prop_am_table_plastic_folding_01a"), at, &table_)) return void(table_ = {});
         OBJECT::PLACE_OBJECT_ON_GROUND_PROPERLY(table_, FALSE, FALSE);
@@ -154,6 +158,13 @@ private:
         else customer_.faceSometimes(player, world.seconds);
     }
 
+    void greetNeighbours(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
+        const bool delivers = leg_ == Leg::Door && world.onFoot && flatDistance(world.player, driver.offer().door) < kYard &&
+                              !PED::IS_PED_IN_MELEE_COMBAT(player) && !PED::IS_PED_SHOOTING(player);
+        if (delivers) neighbours_.letIn(player, vec(driver.offer().door), world.seconds);
+        else neighbours_.asUsual();
+    }
+
     static void remove(Object& thing) {
         if (thing.valid() && ENTITY::DOES_ENTITY_EXIST(thing)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&thing));
         thing = {};
@@ -167,6 +178,7 @@ private:
     double nextLookAt_ = 0;
     OrderBag bag_;
     CustomerPed customer_;
+    Neighbours neighbours_;
     Object table_;
     hotbox::Point tableAt_;
     Prompt give_{"larphotbox_give", "Hand Over"};
