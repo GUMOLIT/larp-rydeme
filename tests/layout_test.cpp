@@ -19,7 +19,7 @@ Bytes stock(const char* name) {
     return {std::istreambuf_iterator<char>(file), {}};
 }
 constexpr char kLauncher[] = "9645f8a2a96c09f2.zmt", kHome[] = "phone/app_homescreen/screens/homescreen_main.zmt";
-constexpr char kSandboxFlow[] = "0861b947236de705.zmt", kSandboxScreen[] = "phone/app_sandbox/screens/app_sandbox_main.zmt";
+constexpr char kSandboxFlow[] = "0861b947236de705.zmt", kSandboxScreen[] = "phone/app_sandbox/controls/list_item_labeled_button.zmt";
 
 Tokens parsed(const Bytes& bytes) {
     Tokens t;

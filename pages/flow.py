@@ -1,8 +1,12 @@
-"""The app's flow: one screen, and the way out. It takes the place of the sandbox app, which the game ships and never opens."""
+"""The app's flow: one screen, and the way out.
+
+The flow takes the place of the sandbox app's, which the game ships and never opens. The screen takes the place of a button
+of that app, because the TV mod already uses the sandbox app's own screens.
+"""
 
 from kit import node
 
-SCREEN = "phone/app_sandbox/screens/app_sandbox_main"
+SCREEN = "phone/app_sandbox/controls/list_item_labeled_button"
 HOST = "MV_Phone.PAN_PhoneContainer.VB_PhoneScaler.PAN_PhoneContent.PAN_PhoneHost"
 
 
@@ -13,7 +17,7 @@ def target(*path):
 def flow():
     show = node(
         "Item",
-        node("ID", text="app_sandbox_main"),
+        node("ID", text="app_dasher_main"),
         node(
             "State",
             node("ParentPath", text=HOST),
@@ -27,13 +31,13 @@ def flow():
     return node(
         "rage__fwuiFlowBlock",
         node("ID", text="app_sandbox"),
-        node("EntryPoints", node("Item", target("app_sandbox_main"), node("ID", text="default"))),
+        node("EntryPoints", node("Item", target("app_dasher_main"), node("ID", text="default"))),
         node("ExitPoints", node("Item", node("ID", text="exit_app"))),
         node(
             "FlowRoot",
             node("ID", text="code_generated_resource_loader"),
             node("State", node("Resources", resource), type="rage__StateResourceLoader"),
-            node("LinkMap", node("Item", target("app_sandbox_main"), key="next")),
+            node("LinkMap", node("Item", target("app_dasher_main"), key="next")),
             node("Children", show),
         ),
     )

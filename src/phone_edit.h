@@ -1,5 +1,6 @@
 // The two layouts of the phone that need a word about our app, edited as the game reads them. A stock file, or one that
-// another mod has edited already, comes in; nothing is written to disk. The app itself takes the place of the sandbox app.
+// another mod has edited already, comes in; nothing is written to disk. The app itself takes the place of the sandbox app's
+// flow and of one of its buttons; the TV mod uses its screens.
 #pragma once
 #include <algorithm>
 #include <string_view>
@@ -11,6 +12,7 @@ namespace phone_edit {
 using layout::Tokens;
 
 inline constexpr char kFlowName[] = "phone/app_sandbox/flow/app_sandbox";
+inline constexpr char kScreenName[] = "phone/app_sandbox/controls/list_item_labeled_button";
 inline constexpr char kModel[] = "phone/app_weather/flow/app_weather";  // the stock app whose entries are copied
 inline constexpr char kTileFocused[] = "ScriptDatastoreRoot.larpdasher.tile_focused";
 inline constexpr char kAppName[] = "Dasher";
@@ -28,8 +30,8 @@ inline File recognise(const uint8_t* bytes, size_t size) {
         if (has(head, "app_sandbox")) return File::Flow;
         return File::Other;
     }
+    if (has(head, "rage__fwuiPrefab")) return has(head, kScreenName) ? File::Screen : File::Other;
     if (!has(head, "UIScreen")) return File::Other;
-    if (has(text, "SCRN_App_Sandbox_Main")) return File::Screen;
     if (has(text, "WPAN_AppList") && has(text, "GRD_AppName")) return File::Home;
     return File::Other;
 }

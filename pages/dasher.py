@@ -433,5 +433,5 @@ def screen():
         node("Name", text="SCRN_App_Dasher"),
         node("Children", *(page(i, make.__name__, *make()) for i, make in enumerate(PAGES)), buttons()),
         node("InputContextType", text="PHONE"),
-        node("Screen", node("ID", text="phone_app_sandbox_main")),
+        node("Screen", node("ID", text="phone_app_dasher_main")),
     )

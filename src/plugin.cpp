@@ -61,12 +61,12 @@ public:
     }
 
 private:
-    // The game ships an icon for a dating app that its phone doesn't have. Ours takes its place as it is read.
+    // The game ships an icon for a reminder app that its phone doesn't have. Ours takes its place as it is read.
     static const char* icon() {
-        constexpr uint64_t kOffset = 0x20c41c00;
-        constexpr uint32_t kStoredSize = 11799;
+        constexpr uint64_t kOffset = 0x7340000;
+        constexpr uint32_t kStoredSize = 10180;
         const bool swapped = textureSwapAdd("ttdb_ui.ttpf", kOffset, kStoredSize, sizeof(pages::kIcon), pages::kIcon) > 0;
-        return swapped ? "app_icon_dating" : "app_icon_default";
+        return swapped ? "app_icon_reminder" : "app_icon_default";
     }
 
     // FALSE while there is no player to speak of: loading, or a black screen.
