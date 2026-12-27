@@ -162,7 +162,7 @@ private:
         text(Text::StoreTip) = "The bag waits on the table outside. Keep it upright on the way: bumps cost you stars.";
         text(Text::Handoff) = handoffWords();
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
-        text(Text::PhotoHint) = "Show where you left it";
+        text(Text::PhotoHint) = driver_.photoTaken() ? "" : "Show where you left it";
 
         const double left = driver_.secondsUntilLate(world_);
         text(Text::Deadline) = (left >= 0 ? "Deliver by " : "Late, due ") + clock(around_.dueMinute);

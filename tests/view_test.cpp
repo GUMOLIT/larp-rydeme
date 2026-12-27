@@ -54,6 +54,7 @@ TEST("every page has the buttons its layout has room for") {
         CHECK(w.press(Action::ConfirmPickup)), fits();
         w.driver.target(w.world.player);
         CHECK(w.press(Action::ArrivedAtCustomer)), fits(), w.press(Action::TakePhoto), fits();
+        CHECK(!w.driver.photoTaken() || look(w.driver, w.world).text(pages::Text::PhotoHint).empty());
         CHECK(w.press(Action::CompleteDelivery)), fits();
         CHECK(w.press(Action::GoOffline)), fits();
         CHECK(w.press(Action::CloseSummary));
