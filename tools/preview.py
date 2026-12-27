@@ -12,7 +12,7 @@ from sample import BUTTON_WORDS, SWITCHES_ON, WIDTHS, WORDS  # noqa: E402
 
 COLOURS = {
     "COLOR_PHONE_OS_RED": "#e42a20", "COLOR_HEAT": "#7a1919", "COLOR_TEXT_DARK_EMPHASIS_XHIGH": "#111111",
-    "COLOR_TEXT_DARK_EMPHASIS_LOW": "#676767", "COLOR_PURE_WHITE": "#ffffff", "COLOR_PHONE_OS_GRAY_LIGHT": "#f2f2f7",
+    "COLOR_TEXT_LIGHT_EMPHASIS_XHIGH": "#ffffff", "COLOR_TEXT_DARK_EMPHASIS_LOW": "#676767", "COLOR_PURE_WHITE": "#ffffff", "COLOR_PHONE_OS_GRAY_LIGHT": "#f2f2f7",
     "COLOR_GRAY_XXLIGHT": "#e6e6e6", "COLOR_PHONE_OS_BLUE": "#2a7efc", "COLOR_APP_FITNESS_PRIMARY": "#9fb1ba",
     "COLOR_APP_FITNESS_GREEN": "#54aa66", "COLOR_GRAY_LIGHT": "#ababab", "COLOR_APP_FITNESS_AMBER": "#ff8a00",
 }
@@ -71,13 +71,12 @@ def draw(element, page):
                 return ""
         elif name == "^.^.BehaviorSet.Behaviors.focusable.Focused":
             return ""
-        elif not is_on(name, page):
+        elif is_on(name, page) == (item.find("Converter/Invert") is not None):
             return ""
     x, y = value(element, "LayoutParams/leftMargin", 0), value(element, "LayoutParams/topMargin", 0)
     width, height = value(element, "LayoutParams/width"), value(element, "LayoutParams/height")
-    margin, _ = bound(element, "LayoutParams.topMargin")
-    if margin is not None:
-        y = value(margin, f"Converter/Dictionary/Item[@key='{page}']")
+    if element.findtext("LayoutParams/verticalAlignment") == "VALIGN_BOTTOM":
+        y = hotbox.button_area(hotbox.BUTTONS_ON[hotbox.PAGES[page].__name__])
     _, size = bound(element, "LayoutParams.width")
     if size:
         width = WIDTHS[size]

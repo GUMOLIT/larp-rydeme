@@ -33,7 +33,7 @@ def dot(x, y):
 def pin(x, y, letter, color):
     return [
         rect(x - 34, y - 34, 68, 68, color, 34, edge=(WHITE, 5)),
-        text(x - 34, y - 27, 68, letter, size=40, color=WHITE, bold=True, align="CENTER"),
+        text(x - 34, y - 27, 68, letter, size=40, color=LIGHT_INK, bold=True, align="CENTER"),
     ]
 
 

@@ -29,7 +29,7 @@ def week_chip():
 def busy_pill(x, y, slot="busy"):
     return [
         rect(x, y, 260, 76, RED, 38, color_if=("very_busy", DARK_RED, RED)),
-        text(x, y + 10, 260, slot=slot, size=40, color=WHITE, bold=True, align="CENTER"),
+        text(x, y + 10, 260, slot=slot, size=40, color=LIGHT_INK, bold=True, align="CENTER"),
     ]
 
 
@@ -148,7 +148,7 @@ def trip(kind, slot_name, slot_place):
         *dot(188, 306),
         *pin(628, 156, "P" if kind == "Pick up" else "D", INK if kind == "Pick up" else RED),
         *sheet(top),
-        text(MARGIN, top + 36, 480, slot="deadline", size=40, bold=True, color_if=("late", RED, SOFT)),
+        *two_colors("late", RED, SOFT, MARGIN, top + 36, 480, slot="deadline", size=40, bold=True),
         text(MARGIN + 480, top + 36, INNER - 480, slot="away", size=40, color=SOFT, align="RIGHT"),
         text(MARGIN, top + 100, INNER, slot=slot_name, size=64, bold=True),
         text(MARGIN, top + 186, INNER, slot=slot_place, size=44, color=SOFT),
@@ -187,7 +187,7 @@ def at_store():
         rect(MARGIN, 880, INNER, 120, PAPER, 20),
         rect(MARGIN + 32, 926, 28, 28, GREEN, 14, color_if=("ready", GREEN, "COLOR_GRAY_LIGHT")),
         text(MARGIN + 88, 908, INNER - 116, slot="kitchen", size=44, bold=True),
-        text(MARGIN, 1030, INNER, slot="deadline", size=40, bold=True, color_if=("late", RED, SOFT)),
+        *two_colors("late", RED, SOFT, MARGIN, 1030, INNER, slot="deadline", size=40, bold=True),
     ]
 
 
@@ -234,9 +234,9 @@ def paid():
     return [
         rect(0, 0, WIDTH, 560, RED),
         rect(0, 560, WIDTH, HEIGHT - 560, WHITE),
-        text(MARGIN, 110, INNER, "Delivery complete!", size=60, bold=True, color=WHITE, align="CENTER"),
-        text(MARGIN, 210, INNER, slot="paid_total", size=156, bold=True, color=WHITE, align="CENTER"),
-        text(MARGIN, 430, INNER, slot="paid_time", size=44, color=WHITE, align="CENTER"),
+        text(MARGIN, 110, INNER, "Delivery complete!", size=60, bold=True, color=LIGHT_INK, align="CENTER"),
+        text(MARGIN, 210, INNER, slot="paid_total", size=156, bold=True, color=LIGHT_INK, align="CENTER"),
+        text(MARGIN, 430, INNER, slot="paid_time", size=44, color=LIGHT_INK, align="CENTER"),
         *money_row(600, "Base pay", "paid_base"),
         *money_row(672, "Peak pay", "paid_peak"),
         *money_row(744, "Customer tip", "paid_tip"),
@@ -287,8 +287,8 @@ def ratings():
     return [
         *paper("Ratings"),
         rect(MARGIN, 200, INNER, 150, RED, 20, color_if=("at_risk", DARK_RED, RED)),
-        text(MARGIN + 28, 214, INNER - 56, slot="tier", size=56, bold=True, color=WHITE),
-        text(MARGIN + 28, 288, INNER - 56, slot="tier_hint", size=36, color=WHITE),
+        text(MARGIN + 28, 214, INNER - 56, slot="tier", size=56, bold=True, color=LIGHT_INK),
+        text(MARGIN + 28, 288, INNER - 56, slot="tier_hint", size=36, color=LIGHT_INK),
         *rate(400, "Customer rating", "rating", "Last 100 ratings, minimum 4.2"),
         divider(520),
         *rate(550, "Acceptance rate", "acceptance", "Last 100 offers, no minimum"),
@@ -305,8 +305,8 @@ def splash():
     return [
         rect(0, 0, WIDTH, HEIGHT, RED),
         picture(252, 480, 360, "APP_ICON_REMINDER"),
-        text(MARGIN, 880, INNER, "Hotbox", size=128, bold=True, color=WHITE, align="CENTER"),
-        text(MARGIN, 1050, INNER, "Driver", size=52, color=WHITE, align="CENTER"),
+        text(MARGIN, 880, INNER, "Hotbox", size=128, bold=True, color=LIGHT_INK, align="CENTER"),
+        text(MARGIN, 1050, INNER, "Driver", size=52, color=LIGHT_INK, align="CENTER"),
     ]
 
 
@@ -356,7 +356,7 @@ def button(index):
         node(
             "Children",
             rect(8, 8, INNER - 16, BUTTON_HEIGHT - 16, RED, 48, color_if=(red, RED, LINE)),
-            text(8, 26, INNER - 16, slot=f"button_{index}", size=48, bold=True, align="CENTER", color_if=(red, WHITE, INK)),
+            text(8, 26, INNER - 16, slot=f"button_{index}", size=48, bold=True, align="CENTER", color_if=(red, LIGHT_INK, INK)),
             ring,
         ),
         type="rage__fwuiPanel",
@@ -365,7 +365,16 @@ def button(index):
 
 def buttons():
     names._use(names.numbers, "focus")
-    column = layout(MARGIN, button_area(BUTTONS), INNER, HEIGHT - BUTTON_FLOOR - button_area(BUTTONS))
+    column = node(
+        "LayoutParams",
+        number("leftMargin", MARGIN),
+        number("bottomMargin", BUTTON_FLOOR),
+        number("width", INNER),
+        node("widthContentMode", text="CONTENT_MODE_RAW"),
+        node("heightContentMode", text="CONTENT_MODE_AUTO"),
+        node("horizontalAlignment", text="HALIGN_LEFT"),
+        node("verticalAlignment", text="VALIGN_BOTTOM"),
+    )
     return node(
         "Item",
         column,
@@ -384,7 +393,6 @@ def buttons():
         ),
         links(
             link("BehaviorSet.Behaviors.setFocus.FocusIndex", "focus"),
-            link("LayoutParams.topMargin", "page", sizes([button_area(BUTTONS_ON[make.__name__]) for make in PAGES])),
         ),
         node("SpecializedLayoutParams", number("padding", BUTTON_GAP), type="rage__StackPanelParams"),
         node("Name", text="STACK_Hotbox_Buttons"),

@@ -10,6 +10,7 @@ DARK_RED = "COLOR_HEAT"
 INK = "COLOR_TEXT_DARK_EMPHASIS_XHIGH"
 SOFT = "COLOR_TEXT_DARK_EMPHASIS_LOW"
 WHITE = "COLOR_PURE_WHITE"
+LIGHT_INK = "COLOR_TEXT_LIGHT_EMPHASIS_XHIGH"
 PAPER = "COLOR_PHONE_OS_GRAY_LIGHT"
 LINE = "COLOR_GRAY_XXLIGHT"
 BLUE = "COLOR_PHONE_OS_BLUE"
@@ -89,17 +90,10 @@ def equals(value):
     )
 
 
-def sizes(choices):
-    """A number picks a length."""
-    return node(
-        "Converter",
-        node("Dictionary", *(node("Item", key=str(i), value=f"float:{float(size)}") for i, size in enumerate(choices))),
-        type="rage__fwuiIntFloatDictionaryConversion",
-    )
-
-
-def shown_if(switch):
-    return link("Visible", names._use(names.switches, switch)) if switch else None
+def shown_if(switch, unless=False):
+    """UNLESS turns the switch around."""
+    around = node("Converter", node("Invert", value="bool:true"), type="rage__fwuiBoolValueConversion") if unless else None
+    return link("Visible", names._use(names.switches, switch), around) if switch else None
 
 
 def live_label(slot, turn):
@@ -172,10 +166,10 @@ def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None,
     )
 
 
-def text(x, y, width, words=None, slot=None, size=44, color=INK, bold=False, align="LEFT", lines=1, when=None, color_if=None):
+def text(x, y, width, words=None, slot=None, size=44, color=INK, bold=False, align="LEFT", lines=1, when=None, unless=False, color_if=None):
     """WORDS never change; SLOT is filled by the plugin."""
     bound = links(
-        shown_if(when),
+        shown_if(when, unless),
         live_text(slot) if slot else None,
         link("Color", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
     )
@@ -192,6 +186,11 @@ def text(x, y, width, words=None, slot=None, size=44, color=INK, bold=False, ali
         node("ParagraphStyle", text="MULTILINE") if lines > 1 else None,
         type="UIText",
     )
+
+
+def two_colors(switch, on, off, *place, **looks):
+    """The game doesn't repaint words whose colour changes, so each colour has its own."""
+    return [text(*place, color=on, when=switch, **looks), text(*place, color=off, when=switch, unless=True, **looks)]
 
 
 def panel(x, y, width, height, *children, visible=None, name=None):
