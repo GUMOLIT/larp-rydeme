@@ -5,14 +5,14 @@
 using namespace hotbox;
 
 namespace {
-const Point kWigwam{-1626, -497, 4};
+const Point kPolloDiablo{-1626, -497, 4};
 
 struct Player {
     Driver driver{7};
     World world;
     std::vector<Event> seen;
 
-    explicit Player(uint64_t seed = 7) : driver(seed) { world.player = kWigwam; }
+    explicit Player(uint64_t seed = 7) : driver(seed) { world.player = kPolloDiablo; }
     void press(Action a) { driver.press(a, world), collect(); }
     void pass(double seconds) {
         for (double end = world.seconds + seconds; world.seconds < end;) world.seconds += 0.25, driver.tick(world), collect();
@@ -324,7 +324,7 @@ TEST("every restaurant delivers to front doors, and corners are only for people 
     int corners = 0, doors = 0;
     for (int i = 0; i < 400; i++) {
         Offer offer;
-        if (!makeOffer(random, kWigwam, 12, Mode::ByOffer, offer)) continue;
+        if (!makeOffer(random, kPolloDiablo, 12, Mode::ByOffer, offer)) continue;
         const bool isCorner = std::any_of(std::begin(kCorners), std::end(kCorners), [&](Point c) { return flatDistance(c, offer.door) < 0.1f; });
         CHECK(isCorner == offer.onCorner());
         (isCorner ? corners : doors)++;

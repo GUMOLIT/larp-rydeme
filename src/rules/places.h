@@ -19,7 +19,7 @@ inline int houseNumber(Point door) {
     return 100 + static_cast<int>(mixed % 890) * 10 + static_cast<int>(mixed % 5) * 2 + 1;
 }
 
-enum class Food { Burgers, Chicken, Tacos, Waffles, Deli, Seafood, Ramen, Diner };
+enum class Food { Burgers, Chicken, Latin, Waffles, Deli, Seafood, Ramen, Diner, Pizza, Cakes };
 
 struct Merchant {
     const char* name;
@@ -27,29 +27,30 @@ struct Merchant {
     Point at;
 };
 
+// As the signs over their doors say.
 inline constexpr Merchant kMerchants[] = {
-    {"Burger Shot", Food::Burgers, {-1338, 523, 3}},
-    {"Burger Shot", Food::Burgers, {-1772, -2512, 6}},
-    {"Burger Shot", Food::Burgers, {-1384, 2877, 3}},
-    {"Burger Shot", Food::Burgers, {505, -490, 5}},
-    {"Cluckin' Bell", Food::Chicken, {-1276, -807, 5}},
-    {"Cluckin' Bell", Food::Chicken, {-1654, -2369, 7}},
-    {"Wigwam", Food::Burgers, {-1626, -497, 4}},
-    {"Taco Bomb", Food::Tacos, {-152, -91, 2}},
-    {"Taco Bomb", Food::Tacos, {-631, -1291, 2}},
-    {"Taco Bomb", Food::Tacos, {-5228, -3469, 8}},
+    {"Peewees", Food::Chicken, {-1338, 523, 3}},
+    {"Chacey's", Food::Latin, {-1772, -2512, 6}},
+    {"Peewees", Food::Chicken, {-1384, 2877, 8}},
+    {"Soul Station Restaurant", Food::Diner, {505, -490, 5}},
+    {"Marbles", Food::Burgers, {-1276, -807, 5}},
+    {"Peewees", Food::Chicken, {-1654, -2369, 7}},
+    {"Pollo Diablo", Food::Chicken, {-1626, -497, 4}},
+    {"High Five Grill House", Food::Burgers, {-152, -91, 2}},
+    {"Simon's Cafe", Food::Burgers, {-631, -1291, 2}},
+    {"Sea Brisket", Food::Seafood, {-5228, -3469, 8}},
     {"Frank's Waffles", Food::Waffles, {-1398, 6435, 41}},
-    {"Vintage Waffles", Food::Waffles, {-6175, 4530, 14}},
-    {"Perkins Deli", Food::Deli, {-339, 233, 2}},
-    {"Perkins Deli", Food::Deli, {-700, -804, 2}},
-    {"Poppy's", Food::Diner, {-762, -265, 6}},
+    {"Hank's Waffles", Food::Waffles, {-6175, 4530, 14}},
+    {"Shoreline Market", Food::Deli, {-339, 233, 2}},
+    {"Cut 'n Run", Food::Pizza, {-700, -804, 2}},
+    {"Poppy's Cakes", Food::Cakes, {-762, -265, 6}},
     {"Lou's Diner", Food::Diner, {1744, 481, 4}},
     {"Mason's", Food::Seafood, {-6549, 3152, 5}},
-    {"The Seafood Shack", Food::Seafood, {-1242, 192, 3}},
-    {"Tiki Grill", Food::Seafood, {-1208, -154, 4}},
-    {"Beach Ramen & Sushi", Food::Ramen, {1731, 844, 2}},
+    {"Pulpo Rojo", Food::Seafood, {-1242, 192, 3}},
+    {"El Pescado Picante", Food::Seafood, {-1208, -154, 4}},
+    {"Ramen", Food::Ramen, {1731, 844, 2}},
     {"Lakeside Diner", Food::Diner, {-5161, 6890, 40}},
-    {"Roadside Diner", Food::Diner, {-5564, -1454, 44}},
+    {"Gator Shack", Food::Seafood, {-5564, -1454, 40}},
 };
 inline constexpr int kMerchantCount = static_cast<int>(sizeof(kMerchants) / sizeof(kMerchants[0]));
 

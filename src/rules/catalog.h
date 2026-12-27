@@ -26,12 +26,14 @@ struct Menu {
 inline constexpr Menu kMenus[] = {
     {Food::Burgers, {"Double cheeseburger", "Bacon burger", "Large fries", "Onion rings", "Vanilla shake", "Kids meal, no toy", "Large cola, light ice"}},
     {Food::Chicken, {"10 pc. bucket", "Spicy chicken sandwich", "Mashed potatoes", "Coleslaw", "Buttermilk biscuit", "Hot wings", "Sweet tea"}},
-    {Food::Tacos, {"Crunchy taco", "Beef burrito", "Loaded nachos", "Chicken quesadilla", "Extra hot sauce", "Churros", "Mango soda"}},
+    {Food::Latin, {"Ropa vieja", "Vaca frita", "Yuca fries", "Empanadas, three", "Sweet plantains", "Arroz con pollo", "Guava pastry"}},
     {Food::Waffles, {"Pecan waffle", "Hash browns", "Two eggs, scrambled", "Side of bacon", "Waffle, burnt on purpose", "Orange juice", "Black coffee"}},
     {Food::Deli, {"Cuban sandwich", "Turkey club", "Pastrami on rye", "Potato salad", "Dill pickle", "Black and white cookie", "Cafecito"}},
     {Food::Seafood, {"Conch fritters", "Grouper sandwich", "Peel and eat shrimp", "Crab legs", "Gator bites", "Key lime pie", "Hush puppies"}},
     {Food::Ramen, {"Tonkotsu ramen", "Spicy tuna roll", "Edamame", "Pork gyoza", "Miso soup", "Dragon roll", "Green tea"}},
     {Food::Diner, {"All day breakfast", "Patty melt", "Chicken noodle soup", "Grilled cheese", "Slice of cherry pie", "Chocolate shake", "Side of gravy"}},
+    {Food::Pizza, {"Pepperoni slice", "Cheese slice, folded", "Garlic knots", "Hawaiian slice, no shame", "Meatball sub", "Side of ranch", "Large cola, light ice"}},
+    {Food::Cakes, {"Red velvet cupcake", "Birthday cake, wrong name", "Key lime cupcake", "Box of macarons", "Carrot cake", "Cake pops", "Iced latte"}},
 };
 inline const Menu& menuOf(Food food) { return kMenus[static_cast<int>(food)]; }
 
