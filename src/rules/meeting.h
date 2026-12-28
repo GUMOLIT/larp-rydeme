@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 
 #include "offer.h"
 
@@ -13,7 +14,7 @@ public:
     static constexpr double kComesAfter = 4, kWaits = 20;
     static constexpr int kPinChoices = 3;
 
-    enum class News { None, ComesOut, NeverCame, SaysPin };
+    enum class News { None, ComesOut, NeverCame, Greets, SaysPin, SaysThanks };
 
     void begin(const Drop& drop, bool hasPeople) {
         *this = {};
@@ -28,14 +29,17 @@ public:
         endsAt_ = now + (presence_ == Presence::Inside ? kComesAfter : kWaits);
     }
 
-    News step(double now, bool hasBag) {
+    // HASMET: they stand in front of each other.
+    News step(double now, bool hasMet, bool hasBag) {
         if (!isHere_ && !isOver_ && endsAt_ && now >= *endsAt_) {
             isHere_ = presence_ == Presence::Inside, isOver_ = !isHere_;
             return isHere_ ? News::ComesOut : News::NeverCame;
         }
-        if (!hasBag || !needsPin() || saidPin_) return News::None;
-        saidPin_ = true;
-        return News::SaysPin;
+        if (isHere_ && hasMet && !std::exchange(hasGreeted_, true)) return News::Greets;
+        if (!hasBag || std::exchange(hasBag_, true)) return News::None;
+        if (needsPin()) return News::SaysPin;
+        hasThanked_ = true;
+        return News::SaysThanks;
     }
 
     bool isHere() const { return isHere_; }
@@ -43,6 +47,8 @@ public:
     bool isAnnounced() const { return endsAt_.has_value(); }
     bool isOver() const { return isOver_; }  // the driver waited long enough
     double secondsLeft(double now) const { return endsAt_ ? std::max(0.0, *endsAt_ - now) : kWaits; }
+
+    bool owesThanks() const { return isHere_ && !hasThanked_; }
 
     int pin() const { return pin_; }
     bool needsPin() const { return pin_ && !knowsPin_; }
@@ -70,7 +76,8 @@ private:
     std::optional<double> endsAt_;
     int pin_ = 0;
     std::array<int, kPinChoices> choices_{};
-    bool isHere_ = true, isOver_ = false, saidPin_ = false, knowsPin_ = false;
+    bool isHere_ = true, isOver_ = false, knowsPin_ = false;
+    bool hasGreeted_ = false, hasBag_ = false, hasThanked_ = false;
 };
 
 }  // namespace hotbox

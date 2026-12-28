@@ -26,7 +26,7 @@ enum class Event {
     Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, TakeBagFirst, AskStaffFirst, PutBagDownFirst, HandBagFirst,
     NothingToPayOut, PaidOutToday, RemovedFromByTime, TipAdded, RushBegan,
     WentOffline, NoStoresNear,
-    CustomerAnswered, CustomerComesOut, CustomerNeverCame, CustomerNotOut, CustomerSaysPin, WrongPin, StopDone, SupportCancelled,
+    CustomerWrote, CustomerComesOut, CustomerNeverCame, CustomerNotOut, CustomerSpeaks, WrongPin, StopDone, SupportCancelled,
     AddOnArrived, AddOnGone, NextOrderBegan,
 };
 
@@ -42,6 +42,7 @@ struct World {
     bool inCar = false;  // and so welcome at a drive-through
     bool hasPeople = true;  // customers stand at their doors
     Bag bag = Bag::Unknown;
+    bool hasMetCustomer = false;  // they stand in front of each other
 };
 
 struct Shift {

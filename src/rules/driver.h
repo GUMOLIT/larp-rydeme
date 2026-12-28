@@ -23,6 +23,8 @@ public:
     static constexpr double kPatience = 45;    // that a customer has when they hear that the kitchen is slow
     static constexpr double kRuined = 0.4;     // food in a condition below this is no use to anyone
     static constexpr double kMeasureSeconds = 2;
+    static constexpr double kImpatientFrom = 30;  // seconds before the food is late
+    static constexpr double kCrash = 0.2;         // harm at once that a customer sees on the map
 
     explicit Driver(uint64_t seed) : random_(seed) {}
 
@@ -61,6 +63,8 @@ public:
     bool isCustomerHere() const { return isHandedOver() && meeting_.isHere(); }
     const Meeting& meeting() const { return meeting_; }
     const Chat& chat() const { return chat_; }
+    // The last thing a customer said, with their name.
+    const std::string& spoken() const { return spoken_; }
     bool pausesAfter() const { return pausesAfter_; }
     bool isRuined() const { return hasFood() && condition_ < kRuined; }
     double condition() const { return condition_; }
@@ -96,14 +100,16 @@ public:
 
     // A crash or a fall: 1 is a wrecked meal.
     void shake(double harm) {
-        if (hasFood()) condition_ = std::max(0.0, condition_ - harm);
+        if (!hasFood()) return;
+        condition_ = std::max(0.0, condition_ - harm);
+        if (harm >= kCrash && stage_ == Page::ToCustomer && crash_ == Crash::None) crash_ = Crash::Seen;
     }
 
     void tick(const World& world) {
         record.startOfDay(world.day, world.weekday);
         addLateTips(world);
         lookOutForRush(world);
-        if (hasOrder() && chat_.step(world.seconds)) tell(Event::CustomerAnswered);
+        if (hasOrder() && chat_.step(world.seconds)) tell(Event::CustomerWrote);
         if (coming_) {
             if (world.seconds >= coming_->showBy) show(world);
         } else if (stage_ == Page::Looking) {
@@ -111,6 +117,7 @@ public:
             if (world.seconds >= nextOfferAt_) receiveOffer(world);
         } else if (stage_ == Page::ToCustomer) {
             lookOutForAddOn(world);
+            followTheDriver(world);
         }
         if (extra_ && world.seconds >= offerEnds_) skipAddOn();
         if (stage_ == Page::Offer && world.seconds >= offerEnds_) refuse(world, Event::OfferExpired);
@@ -168,7 +175,7 @@ public:
             case Action::EnterPin1: enterPin(1, world); break;
             case Action::EnterPin2: enterPin(2, world); break;
             case Action::AskPinAgain:
-                if (page() == Page::PinCode) tell(Event::CustomerSaysPin);
+                if (page() == Page::PinCode) say(Cue::Pin);
                 break;
             case Action::KeepDriving:
                 if (stage_ == Page::Paid) moveOn(world);
@@ -208,6 +215,7 @@ public:
     }
 
 private:
+    enum class Crash { None, Seen, WrittenAbout };
     struct Coming {
         Offer offer;
         Point from;
@@ -301,13 +309,28 @@ private:
         receipt_ = {};
         addOnAt_.reset();
         beginDrop(world);
+        if (random_.chance(chances.firstText)) chat_.hear(Cue::FirstText, offer_, random_, world.seconds + random_.between(5.0, 12.0));
     }
 
     void beginDrop(const World& world) {
         photo_ = false;
         meeting_.begin(offer_, world.hasPeople);
         chat_.begin();
+        crash_ = Crash::None, isImpatient_ = false;
     }
+
+    // The customer sees on their map how the driver gets on.
+    void followTheDriver(const World& world) {
+        if (crash_ == Crash::Seen) {
+            crash_ = Crash::WrittenAbout;
+            chat_.hear(Cue::CrashText, offer_, random_, world.seconds + random_.between(2.0, 4.0));
+        } else if (secondsUntilLate(world) < kImpatientFrom && !std::exchange(isImpatient_, true)) {
+            chat_.hear(Cue::ImpatientText, offer_, random_, world.seconds + random_.between(1.0, 5.0));
+        }
+    }
+
+    void say(Cue cue) { spoken_ = hotbox::spoken(offer_, cue, random_), tell(Event::CustomerSpeaks); }
+    void sayThanks(const World& world) { say(isRuined() ? Cue::ThanksRuined : world.seconds > dueAt_ ? Cue::ThanksLate : Cue::ThanksGood); }
 
     void refuse(const World& world, Event how) {
         overlays_.clear();
@@ -418,10 +441,12 @@ private:
     }
 
     void meet(const World& world) {
-        switch (meeting_.step(world.seconds, world.bag == Bag::Given)) {
+        switch (meeting_.step(world.seconds, world.hasMetCustomer, world.bag == Bag::Given)) {
             case Meeting::News::ComesOut: return tell(Event::CustomerComesOut);
             case Meeting::News::NeverCame: return tell(Event::CustomerNeverCame);
-            case Meeting::News::SaysPin: return tell(Event::CustomerSaysPin);
+            case Meeting::News::Greets: return say(Cue::Greeting);
+            case Meeting::News::SaysPin: return say(Cue::Pin);
+            case Meeting::News::SaysThanks: return sayThanks(world);
             case Meeting::News::None: return;
         }
     }
@@ -457,11 +482,12 @@ private:
     void askForPin() {
         overlay(Page::PinCode, true);
         meeting_.shuffle(random_);
-        tell(Event::CustomerSaysPin);
+        say(Cue::Pin);
     }
 
     void finishDrop(const World& world) {
         const bool isOnTime = world.seconds <= dueAt_;
+        if (isHandedOver() && meeting_.owesThanks()) sayThanks(world);
         receipt_.tip += offer_.tip;
         receipt_.drops++;
         receipt_.onTime = receipt_.onTime && isOnTime;
@@ -476,7 +502,7 @@ private:
         }
         const int stars = starsFor(world.seconds - dueAt_);
         receipt_.stars = std::min(receipt_.stars, stars);
-        receipt_.review = std::string("\"") + kReviews[stars - 1][random_.below(3)] + "\"";
+        receipt_.review = std::string("\"") + kReviews[stars - 1][random_.below(kReviewsPerStar)] + "\"";
         record.ratings.add(stars);
         if (random_.chance(chances.lateTip)) lateTips_.push_back({offer_.who().name, random_.between(4, 24) * 25, world.seconds + random_.between(60.0, 200.0)});
     }
@@ -590,7 +616,9 @@ private:
     std::vector<LateTip> lateTips_;
     LateTip lastTip_;
     bool ready_ = false, asked_ = false, photo_ = false, warnedNoStores_ = false, wasRush_ = true;
-    bool wasPatient_ = false, pausesAfter_ = false, hurried_ = false;
+    bool wasPatient_ = false, pausesAfter_ = false, hurried_ = false, isImpatient_ = false;
+    Crash crash_ = Crash::None;
+    std::string spoken_;
 };
 
 }  // namespace hotbox

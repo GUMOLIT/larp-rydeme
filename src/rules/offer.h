@@ -120,8 +120,9 @@ struct Chances {
     double twoStops = 0.15;   // the kitchen has a second order for the same direction
     double addOn = 0.35;      // another order comes while the driver is on the way to a customer
     double pin = 0.2, inside = 0.15, away = 0.1;  // of the orders that are handed over
+    double firstText = 0.5;   // the customer writes before the food is picked up
 };
-inline constexpr Chances kNothingUnusual{0, 0, 0, 0, 0, 0};
+inline constexpr Chances kNothingUnusual{0, 0, 0, 0, 0, 0, 0};
 
 inline int distancePay(float miles) { return 225 + static_cast<int>(std::lround(miles * 95)); }
 

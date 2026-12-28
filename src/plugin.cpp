@@ -54,6 +54,7 @@ public:
         for (const phone::Message& message : phone_watch::take()) listener_.hear(message, now_);
         for (const phone::Press press : listener_.takePresses()) answer(press);
         world_.bag = errand_.lookAtBag(driver_, world_, player_);
+        world_.hasMetCustomer = errand_.hasMetCustomer();
         driver_.tick(world_);
         errand_.follow(driver_, world_, player_);
         if (driver_.hasFood()) driver_.shake(jolts_.feel(ride()));
@@ -188,23 +189,19 @@ private:
                 break;
             case Event::AddOnGone:
             case Event::OfferAccepted: buzz_.clear(); break;
-            case Event::CustomerAnswered:
+            case Event::CustomerWrote:
                 if (!looking) buzz_.say(customer + ": " + driver_.chat().lines().back().words, now_);
                 break;
             case Event::CustomerNotOut: Buzz::hint(customer + " isn't here yet. Tell them that you are."); break;
             case Event::CustomerNeverCame:
                 Buzz::hint(driver_.isKept() ? "Nobody came. Support pays you, and the food is yours." : "Nobody came. Leave the order here and take a photo of it.");
                 break;
-            case Event::CustomerSaysPin: hudSubtitle((customer + ": My PIN is " + hotbox::spaced(driver_.meeting().pin()) + ".").c_str(), 6000); break;
+            case Event::CustomerSpeaks: hudSubtitle(driver_.spoken().c_str(), 6000); break;
             case Event::WrongPin: Buzz::hint("That isn't the PIN. Ask again if you missed it."); break;
             case Event::StopDone: buzz_.say("One down. Next: " + customer + ".", now_); break;
             case Event::SupportCancelled: buzz_.say("Support cancelled the ruined order. You keep the base pay.", now_); break;
             case Event::OrderReady:
                 if (!looking) buzz_.say("The order is ready for pickup.", now_);
-                break;
-            case Event::Delivered:
-                if (driver_.isHandedOver())
-                    hudSubtitle((customer + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
             case Event::TooFar: Buzz::hint("You're not there yet. Go to the marker."); break;
@@ -231,6 +228,7 @@ private:
             case Event::WentOnline:
             case Event::OfferDeclined:
             case Event::PickedUp:
+            case Event::Delivered:
             case Event::ReachedDoor:
             case Event::Unassigned:
             case Event::CustomerComesOut:
@@ -238,10 +236,6 @@ private:
             case Event::WentOffline: break;
         }
         if (!file_.save(driver_.record)) log("The record could not be saved.");
-    }
-
-    static const char* thanks(int stars) {
-        return stars >= 5 ? "Perfect, thank you! Have a good one." : stars == 4 ? "Thanks. Drive safe." : stars == 3 ? "Oh. There you are." : "I hope that's not mine.";
     }
 
     void payOut() {

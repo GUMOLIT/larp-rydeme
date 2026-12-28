@@ -85,13 +85,6 @@ inline std::string duration(double seconds) {
     return minutes < 60 ? std::to_string(minutes) + " min" : std::to_string(minutes / 60) + " hr " + std::to_string(minutes % 60) + " min";
 }
 
-// A PIN as people say it: digit by digit.
-inline std::string spaced(int pin) {
-    std::string words;
-    for (const char digit : std::to_string(pin)) words += words.empty() ? std::string(1, digit) : std::string(" ") + digit;
-    return words;
-}
-
 inline std::string tierNeeds(const Record& record) {
     if (record.lifetime < kDeliveriesToALevel) return plural(kDeliveriesToALevel - record.lifetime, "more delivery", "more deliveries") + " to get a level";
     for (const Level& level : kLevels) {

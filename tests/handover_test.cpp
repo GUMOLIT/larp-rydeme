@@ -2,7 +2,8 @@
 #include "player.h"
 
 namespace {
-constexpr Chances kNobodyHome{0, 0, 0, 0, 0, 1}, kStillInside{0, 0, 0, 0, 1, 0}, kAlwaysPin{0, 0, 0, 1, 0, 0}, kTwoStops{0, 1, 0, 0, 0, 0}, kAddOn{0, 0, 1, 0, 0, 0};
+constexpr Chances kNobodyHome{0, 0, 0, 0, 0, 1, 0}, kStillInside{0, 0, 0, 0, 1, 0, 0}, kAlwaysPin{0, 0, 0, 1, 0, 0, 0}, kTwoStops{0, 1, 0, 0, 0, 0, 0},
+    kAddOn{0, 0, 1, 0, 0, 0, 0}, kWritesFirst{0, 0, 0, 0, 0, 0, 1};
 
 Player atTheDoor(Spot spot, bool inPerson, const Chances& chances) {
     Player p = atTheCounter(spot, inPerson, chances);
@@ -11,6 +12,15 @@ Player atTheDoor(Spot spot, bool inPerson, const Chances& chances) {
     return p;
 }
 std::string lastWords(const Player& p) { return p.driver.chat().lines().empty() ? "" : p.driver.chat().lines().back().words; }
+bool isTake(const std::string& words, const Customer& who, Cue cue) {
+    for (const char* take : kDialog[static_cast<int>(who.voice)][static_cast<int>(cue)])
+        if (take && words == take) return true;
+    return false;
+}
+bool isSpoken(const Player& p, const Customer& who, Cue cue) {
+    const std::string name = std::string(who.name) + ": ";
+    return p.driver.spoken().starts_with(name) && isTake(p.driver.spoken().substr(name.size()), who, cue);
+}
 }  // namespace
 
 TEST("a customer who is still inside comes out when they are told") {
@@ -23,7 +33,7 @@ TEST("a customer who is still inside comes out when they are told") {
     p.press(Action::SayHere);
     CHECK(objective(p.driver, p.world) == "Wait for " + customer);
     p.pass(6);
-    CHECK(p.saw(Event::CustomerComesOut) && p.saw(Event::CustomerAnswered) && p.driver.isCustomerHere());
+    CHECK(p.saw(Event::CustomerComesOut) && p.saw(Event::CustomerWrote) && p.driver.isCustomerHere());
     CHECK(objective(p.driver, p.world) == "Hand the order to " + customer);
     p.world.bag = Bag::Given, p.press(Action::CompleteDelivery);
     CHECK(p.driver.page() == Page::Paid);
@@ -61,9 +71,9 @@ TEST("where no people can stand, every customer is there") {
 
 TEST("a PIN is said at the handover and entered on the phone") {
     Player p = atTheDoor(Spot::FrontDoor, kInPerson, kAlwaysPin);
-    CHECK(p.driver.meeting().needsPin() && !p.saw(Event::CustomerSaysPin));
+    CHECK(p.driver.meeting().needsPin() && !p.saw(Event::CustomerSpeaks));
     p.world.bag = Bag::Given, p.pass(1);
-    CHECK(std::count(p.seen.begin(), p.seen.end(), Event::CustomerSaysPin) == 1);
+    CHECK(std::count(p.seen.begin(), p.seen.end(), Event::CustomerSpeaks) == 1 && p.driver.spoken().find(spaced(p.driver.meeting().pin())) != std::string::npos);
     p.press(Action::CompleteDelivery);
     CHECK(p.driver.page() == Page::PinCode);
     const auto place = [&](bool isRight) {
@@ -106,7 +116,7 @@ TEST("the kitchen is slow: the customer who hears of it waits longer, once") {
 TEST("the chat keeps the last lines, and starts anew with the next customer") {
     Player p = atTheDoor(Spot::FrontDoor, kLeaveIt, kNothingUnusual);
     for (int i = 0; i < 4; i++) p.press(Action::AskWhichDoor), p.pass(5);
-    CHECK(p.driver.chat().lines().size() == Chat::kLinesKept && lastWords(p).find("front door") != std::string::npos);
+    CHECK(p.driver.chat().lines().size() == Chat::kLinesKept && isTake(lastWords(p), p.driver.offer().who(), Cue::FrontDoor));
     p.press(Action::TakePhoto), p.world.bag = Bag::AtDoor, p.press(Action::TakePhoto), p.press(Action::CompleteDelivery), p.press(Action::KeepDriving);
     p.waitForOffer(), p.world.bag = Bag::Unknown, p.press(Action::Accept);
     CHECK(p.driver.chat().lines().empty());
@@ -242,3 +252,80 @@ TEST("the way that was measured sets the miles, the pay and the time") {
 }
 
 int main() { return runTests(); }
+
+TEST("some customers write before the food is picked up") {
+    Player p;
+    p.driver.chances = kWritesFirst;
+    p.start(), p.waitForOffer(), p.press(Action::Accept), p.pass(13);
+    CHECK(p.saw(Event::CustomerWrote) && p.driver.chat().lines().size() == 1 && isTake(lastWords(p), p.driver.offer().who(), Cue::FirstText));
+}
+
+TEST("a customer asks once where the driver is when the food is about to be late") {
+    Player p = atTheCounter(Spot::FrontDoor, kLeaveIt);
+    p.world.bag = Bag::InHand, p.pass(1);
+    p.pass(p.driver.secondsUntilLate(p.world) - Driver::kImpatientFrom - 1);
+    CHECK(p.driver.chat().lines().empty());
+    p.pass(60);
+    CHECK(p.driver.chat().lines().size() == 1 && isTake(lastWords(p), p.driver.offer().who(), Cue::ImpatientText));
+}
+
+TEST("a customer sees a crash on the map, but no bump, and writes about it once") {
+    Player p = atTheCounter(Spot::FrontDoor, kLeaveIt);
+    p.world.bag = Bag::InHand, p.pass(1);
+    p.driver.shake(0.1), p.pass(5);
+    CHECK(p.driver.chat().lines().empty());
+    p.driver.shake(0.3), p.pass(5), p.driver.shake(0.3), p.pass(5);
+    CHECK(p.driver.chat().lines().size() == 1 && isTake(lastWords(p), p.driver.offer().who(), Cue::CrashText));
+}
+
+TEST("who isn't coming to the door doesn't write either") {
+    Player p = atTheCounter(Spot::FrontDoor, kInPerson, {0, 0, 0, 0, 0, 1, 1});
+    p.world.bag = Bag::InHand, p.pass(1), p.driver.shake(0.3), p.pass(400);
+    CHECK(p.driver.chat().lines().empty());
+}
+
+TEST("a customer greets the driver, takes the bag and thanks them, once each") {
+    Player p = atTheDoor(Spot::FrontDoor, kInPerson, kNothingUnusual);
+    const Customer who = p.driver.offer().who();
+    CHECK(!p.saw(Event::CustomerSpeaks));
+    p.world.hasMetCustomer = true, p.pass(1);
+    CHECK(isSpoken(p, who, Cue::Greeting));
+    p.world.bag = Bag::Given, p.pass(1);
+    CHECK(isSpoken(p, who, Cue::ThanksGood));
+    p.press(Action::CompleteDelivery);
+    CHECK(p.driver.page() == Page::Paid && std::count(p.seen.begin(), p.seen.end(), Event::CustomerSpeaks) == 2);
+}
+
+TEST("a customer has other words for late food and for ruined food") {
+    Player late = atTheDoor(Spot::FrontDoor, kInPerson, kNothingUnusual);
+    late.pass(late.driver.secondsUntilLate(late.world) + 1), late.world.bag = Bag::Given, late.pass(1);
+    CHECK(isSpoken(late, late.driver.offer().who(), Cue::ThanksLate));
+    Player ruined = atTheDoor(Spot::FrontDoor, kInPerson, kNothingUnusual);
+    ruined.driver.shake(0.8), ruined.world.bag = Bag::Given, ruined.pass(1);
+    CHECK(isSpoken(ruined, ruined.driver.offer().who(), Cue::ThanksRuined));
+}
+
+TEST("with a PIN the thanks come after the right one") {
+    Player p = atTheDoor(Spot::FrontDoor, kInPerson, kAlwaysPin);
+    const Customer who = p.driver.offer().who();
+    p.world.bag = Bag::Given, p.pass(1), p.press(Action::CompleteDelivery);
+    CHECK(!isSpoken(p, who, Cue::ThanksGood));
+    for (int i = 0; i < 40 && p.driver.page() == Page::PinCode; i++) p.press(Action::EnterPin0);
+    CHECK(p.driver.page() == Page::Paid && isSpoken(p, who, Cue::ThanksGood));
+}
+
+TEST("every voice has fitting words for every occasion") {
+    const auto isPlain = [](const std::string& words) { return std::all_of(words.begin(), words.end(), [](char c) { return c >= ' ' && c <= '~'; }); };
+    for (const auto& voice : kDialog) {
+        for (size_t cue = 0; cue < std::size(voice); cue++) {
+            CHECK(voice[cue][0] && voice[cue][1]);
+            for (const char* take : voice[cue]) {
+                if (!take) continue;
+                const std::string words = take;
+                CHECK(isPlain(words) && words.size() <= (cue < static_cast<size_t>(Cue::Greeting) ? 46 : 70));
+                CHECK((words.find(kPinMark) != std::string::npos) == (cue == static_cast<size_t>(Cue::Pin)));
+            }
+        }
+    }
+    for (const Instruction& note : kInstructions) CHECK(isPlain(note.text) && std::string(note.text).size() <= 56);
+}

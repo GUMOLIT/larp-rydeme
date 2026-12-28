@@ -35,6 +35,8 @@ public:
         return leg_ == Leg::Store ? lookInStore(driver, world, player) : lookOnTheWay(driver, world, player);
     }
 
+    bool hasMetCustomer() const { return customer_.hasGreeted(); }
+
     // The bag, or the door when there is none in the world.
     Vector3 bagAt(const hotbox::Driver& driver) const { return bag_.isSomewhere() ? bag_.at() : vec(driver.offer().door); }
 

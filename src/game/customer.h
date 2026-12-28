@@ -10,6 +10,7 @@ class CustomerPed {
 public:
     bool isHere() const { return ped_.valid() && ENTITY::DOES_ENTITY_EXIST(ped_); }
     Ped ped() const { return ped_; }
+    bool hasGreeted() const { return hasGreeted_; }
 
     // Who is late comes around the house, from a place the player isn't looking at.
     void come(const hotbox::Offer& offer, Vector3 to, bool isLate) {
