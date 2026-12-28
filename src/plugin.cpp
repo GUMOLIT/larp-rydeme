@@ -22,6 +22,7 @@ bool g_hooked = false;
 
 struct Settings {
     float wait = configGetFloat("offers", "wait_between_offers", 1);
+    float chimeVolume = configGetFloat("offers", "chime_volume", 0.6f);
     bool camera = configGetBool("world", "camera", TRUE) != FALSE;
     bool payIntoBank = configGetBool("pay", "into_bank", TRUE);
     Errand::Wishes errand{configGetBool("world", "guide", TRUE) != FALSE, configGetBool("world", "bag", TRUE) != FALSE,
@@ -35,7 +36,7 @@ void log(const std::string& words) {
 
 class App {
 public:
-    App() : driver_(GetTickCount64()), errand_(settings_.errand), buzz_(names::name64(kIcon)), file_(g_module) {
+    App() : driver_(GetTickCount64()), errand_(settings_.errand), buzz_(names::name64(kIcon), OrderChime(g_module, settings_.chimeVolume)), file_(g_module) {
         if (!file_.load(driver_.record)) log("The record could not be read. It is kept as .bad, and a new one begins.");
         driver_.waitFactor = std::clamp(static_cast<double>(settings_.wait), 0.05, 20.0);
     }
@@ -117,7 +118,7 @@ private:
         return {now_, ENTITY::GET_ENTITY_SPEED(player_), !world_.onFoot, PED::IS_PED_RAGDOLL(player_) != FALSE, ENTITY::IS_ENTITY_IN_WATER(player_) != FALSE};
     }
 
-    // An offer rings as soon as the player isn't looking at it.
+    // An offer chimes as soon as the player isn't looking at it.
     void announceOffer() {
         if (driver_.stage() != hotbox::Page::Offer || isAnnounced_ || listener_.open()) return;
         isAnnounced_ = true;

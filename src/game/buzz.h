@@ -3,15 +3,17 @@
 #include <windows.h>
 
 #include <string>
+#include <utility>
 
 #include "sdk/inc/main.h"
 #include "../notice.h"
 #include "notification.h"
+#include "order_chime.h"
 #include "phone_page.h"
 
 class Buzz {
 public:
-    explicit Buzz(uint64_t icon) : cards_(icon) {
+    Buzz(uint64_t icon, OrderChime chime) : cards_(icon), chime_(std::move(chime)) {
         // Newer than the ViceHook this is built for, so it is looked up.
         const HMODULE hook = GetModuleHandleW(L"ViceHook.dll");
         badge_ = hook ? reinterpret_cast<Badge>(reinterpret_cast<void*>(GetProcAddress(hook, "phoneAppBadge"))) : nullptr;
@@ -28,10 +30,10 @@ public:
     static void hint(const std::string& words) { hudSubtitle(words.c_str(), kHintMs); }
 
     void step(double now, bool holdsPhone) {
-        ringForOrder(now);
+        chimeForOrder(now);
         if (const auto notice = desk_.take(now, holdsPhone)) {
             card_ = cards_.post(kSender, notice->words, notice->milliseconds);
-            if (notice->isOrder) order_ = card_, ringsAt_ = 0;
+            if (notice->isOrder) order_ = card_, chimesAt_ = 0;
         }
         if (desk_.isAnswer(now, holdsPhone, card_ && !holdsPhone && cards_.isUp(card_)) && phone_page::openOurs()) desk_.answered();
     }
@@ -41,6 +43,7 @@ public:
         desk_.dropOrder();
         cards_.withdraw(order_);
         order_ = 0;
+        chime_.stop();
     }
 
     void badge(uint32_t app, bool on) const {
@@ -55,12 +58,16 @@ public:
     }
 
 private:
-    // The card starts with the tone of a message, which would cut the ringtone off.
-    void ringForOrder(double now) {
-        constexpr double kToneSeconds = 0.9, kRang = -1;
-        if (!order_ || ringsAt_ == kRang || !cards_.isUp(order_)) return;
-        if (ringsAt_ == 0) ringsAt_ = now + kToneSeconds;
-        if (now >= ringsAt_) cards_.ring(), ringsAt_ = kRang;
+    // The card starts with the tone of a message, so the chime waits for its end. A phone on silent buzzes.
+    void chimeForOrder(double now) {
+        constexpr double kToneSeconds = 0.9, kBegan = -1;
+        if (!order_ || !cards_.isUp(order_)) return chime_.stop();
+        if (chimesAt_ == kBegan) return chime_.step();
+        if (chimesAt_ == 0) chimesAt_ = now + kToneSeconds;
+        if (now < chimesAt_) return;
+        chimesAt_ = kBegan;
+        if (cards_.isSilent()) cards_.vibrate();
+        else chime_.begin();
     }
 
     using Badge = BOOL (*)(uint32_t, BOOL);
@@ -69,8 +76,9 @@ private:
 
     hotbox::NoticeDesk desk_;
     Notifications cards_;
+    OrderChime chime_;
     uint32_t card_ = 0, order_ = 0;
-    double ringsAt_ = 0;
+    double chimesAt_ = 0;
     std::string objective_;
     Badge badge_ = nullptr;
 };

@@ -13,13 +13,13 @@ suite() {
     "./build/$1" > "build/$1.txt" 2>&1
 }
 pids=
-for name in rules_test view_test layout_test app_test; do
+for name in rules_test view_test layout_test app_test chime_test; do
     suite "$name" & pids="$pids $!"
 done
 uv run --no-project --with pytest pytest -q tests/test_pages.py > build/test_pages.txt 2>&1 & pids="$pids $!"
 failed=0
 for pid in $pids; do wait "$pid" || failed=1; done
-for name in rules_test view_test layout_test app_test test_pages; do
+for name in rules_test view_test layout_test app_test chime_test test_pages; do
     echo "$name: $(tail -1 "build/$name.txt")"
     grep -E '^FAIL|^  tests/|error:|^FAILED' "build/$name.txt" || true
 done
