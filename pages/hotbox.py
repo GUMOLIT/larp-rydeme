@@ -104,8 +104,7 @@ def offer():
         *pin(428, 300, "P", INK),
         *pin(628, 186, "D", RED),
         *sheet(top),
-        rect(MARGIN, top + 34, INNER, 12, LINE, 6),
-        rect(MARGIN, top + 34, INNER, 12, RED, 6, width_from="countdown"),
+        meter(MARGIN, top + 34, INNER, 12, RED, "countdown"),
         text(MARGIN, top + 62, INNER, slot="offer_pay", size=104, bold=True),
         text(MARGIN, top + 196, INNER, slot="offer_pay_note", size=40, color=SOFT),
         text(MARGIN, top + 254, INNER, slot="offer_trip", size=44, bold=True),
@@ -199,8 +198,7 @@ def to_customer():
         rect(MARGIN, top + 356, INNER, 190, PAPER, 20),
         text(MARGIN + 28, top + 376, INNER - 56, slot="note", size=44, lines=3),
         text(MARGIN, top + 580, INNER, "Food condition", size=40, color=SOFT),
-        rect(MARGIN, top + 642, INNER, 16, LINE, 8),
-        rect(MARGIN, top + 642, INNER, 16, GREEN, 8, width_from="condition", color_if=("shaken", RED, GREEN)),
+        meter(MARGIN, top + 642, INNER, 16, GREEN, "condition", color_if=("shaken", RED, GREEN)),
     ]
 
 

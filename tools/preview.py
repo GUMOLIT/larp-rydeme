@@ -42,10 +42,10 @@ def words(element, page):
     return WORDS[slot]
 
 
-def colour(element, page):
-    item, switch = bound(element, "Color")
+def colour(element, page, member="Color"):
+    item, switch = bound(element, member)
     if item is None:
-        return element.findtext("Color") or element.findtext("FillProperties/FillParameters/Color")
+        return element.findtext(member) or element.findtext("FillProperties/FillParameters/Color")
     return item.findtext("Converter/OnTrue" if is_on(switch, page) else "Converter/OnFalse")
 
 
@@ -77,9 +77,6 @@ def draw(element, page):
     width, height = value(element, "LayoutParams/width"), value(element, "LayoutParams/height")
     if element.findtext("LayoutParams/verticalAlignment") == "VALIGN_BOTTOM":
         y = hotbox.button_area(hotbox.BUTTONS_ON[hotbox.PAGES[page].__name__])
-    _, size = bound(element, "LayoutParams.width")
-    if size:
-        width = WIDTHS[size]
     style = f"position:absolute;left:{x}px;top:{y}px;width:{width}px;" + (f"height:{height}px;" if height is not None else "")
     if kind == "UIRectangle":
         alpha = value(element, "FillProperties/FillParameters/Alpha", 100)
@@ -88,6 +85,11 @@ def draw(element, page):
         if thick:
             style += f"box-shadow:inset 0 0 0 {thick}px {COLOURS[element.findtext('StrokeProperties/FillParameters/Color')]};"
         return f'<div style="{style}"></div>'
+    if kind == "UIMeter":
+        _, source = bound(element, "Value")
+        style += f"background:{COLOURS[element.findtext('TrackColor')]};border-radius:{height / 2}px;"
+        fill = f"width:{WIDTHS[source]}px;height:{height}px;background:{COLOURS[colour(element, page, 'FillColor')]};border-radius:{height / 2}px;"
+        return f'<div style="{style}"><div style="{fill}"></div></div>'
     if kind == "UIImage":
         return f'<img src="{ICON.as_uri()}" style="{style}">'
     if kind == "UIText":

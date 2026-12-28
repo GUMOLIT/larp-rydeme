@@ -143,12 +143,11 @@ def picture(x, y, size, texture, when=None):
     )
 
 
-def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None, color_if=None, width_from=None):
+def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None, color_if=None):
     """COLOR_IF is (switch, colour when on, colour when off)."""
     bound = links(
         shown_if(when),
         link("Color", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
-        link("LayoutParams.width", names._use(names.sizes, width_from)) if width_from else None,
     )
     fill = None
     if alpha is not None:
@@ -164,6 +163,27 @@ def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None,
         fill,
         corners(radius),
         type="UIRectangle",
+    )
+
+
+def meter(x, y, width, height, color, source, color_if=None):
+    """The game's own bar, filled up to SOURCE of WIDTH. A width bound to a rectangle is read only once."""
+    return node(
+        "Item",
+        layout(x, y, width, height),
+        links(
+            link("Value", names._use(names.sizes, source)),
+            link("FillColor", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
+        ),
+        _name("METER"),
+        corners(height / 2),
+        node("EnableTrack", value="bool:true"),
+        node("FillColor", text=color),
+        node("TrackColor", text=LINE),
+        number("StrokeThickness", 0),
+        number("FillStrokeThickness", 0),
+        number("Maximum", width),
+        type="UIMeter",
     )
 
 
