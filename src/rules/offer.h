@@ -88,7 +88,6 @@ inline std::vector<Address> placesNear(Point store, Spot spot) {
     switch (spot) {
         case Spot::FrontDoor: std::for_each(std::begin(kAddresses), std::end(kAddresses), add); break;
         case Spot::BackDoor: std::for_each(std::begin(kBackDoors), std::end(kBackDoors), add); break;
-        case Spot::Mailbox: std::for_each(std::begin(kMailboxes), std::end(kMailboxes), add); break;
         case Spot::Corner:
             for (const Point& corner : kCorners) add({corner, 0});
     }

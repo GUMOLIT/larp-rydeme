@@ -409,7 +409,7 @@ TEST("a customer on the corner gets the bag in their hands") {
 }
 
 TEST("the words on screen name the place the customer asked for") {
-    for (const auto& [spot, words] : {std::pair{Spot::BackDoor, "at the back door"}, {Spot::Mailbox, "by the mailbox"}, {Spot::FrontDoor, "at the front door"}}) {
+    for (const auto& [spot, words] : {std::pair{Spot::BackDoor, "at the back door"}, {Spot::FrontDoor, "at the front door"}}) {
         Player p = atTheCounter(spot, kLeaveIt);
         p.world.bag = Bag::InHand, p.pass(1), p.goToTarget(), p.pass(1);
         CHECK(objective(p.driver, p.world) == std::string("Put the order down ") + words);
@@ -418,7 +418,7 @@ TEST("the words on screen name the place the customer asked for") {
 
 TEST("orders go to the place their note asks for") {
     Random random(3);
-    int seen[4] = {}, asked = 0;
+    int seen[std::size(kSpots)] = {}, asked = 0;
     for (int i = 0; i < 1000; i++) {
         Offer offer;
         if (!makeOffer(random, kMerchants[i % kMerchantCount].inside(), 12, Mode::ByOffer, offer)) continue;

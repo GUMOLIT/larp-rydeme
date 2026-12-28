@@ -83,12 +83,9 @@ inline constexpr Address kAddresses[] = {
 };
 inline constexpr int kAddressCount = static_cast<int>(sizeof(kAddresses) / sizeof(kAddresses[0]));
 
-// Doors at the back or the side of those houses, and the mailboxes before them.
+// Doors at the back or the side of those houses.
 inline constexpr Address kBackDoors[] = {
 #include "backdoors.inc"
-};
-inline constexpr Address kMailboxes[] = {
-#include "mailboxes.inc"
 };
 
 // Street corners and bus stops, for people who are out.

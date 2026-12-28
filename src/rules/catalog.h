@@ -34,12 +34,11 @@ inline constexpr Menu kMenus[] = {
 };
 inline const Menu& menuOf(Food food) { return kMenus[static_cast<int>(food)]; }
 
-enum class Spot { FrontDoor, BackDoor, Mailbox, Corner };
-inline constexpr Spot kSpots[] = {Spot::FrontDoor, Spot::BackDoor, Spot::Mailbox, Spot::Corner};
+enum class Spot { FrontDoor, BackDoor, Corner };
+inline constexpr Spot kSpots[] = {Spot::FrontDoor, Spot::BackDoor, Spot::Corner};
 inline const char* spotWords(Spot spot) {
     switch (spot) {
         case Spot::BackDoor: return "at the back door";
-        case Spot::Mailbox: return "by the mailbox";
         case Spot::Corner: return "on the corner";
         default: return "at the front door";
     }
@@ -69,10 +68,6 @@ inline constexpr Instruction kInstructions[] = {
     {Spot::BackDoor, kInPerson, "Come around back. I'm not telling my wife."},
     {Spot::BackDoor, kInPerson, "I'm out back. Follow the smell of lighter fluid."},
     {Spot::BackDoor, kInPerson, "Meet me at the back door. Front's painted shut."},
-    {Spot::Mailbox, kLeaveIt, "Leave it by the mailbox. The dog knows the porch."},
-    {Spot::Mailbox, kLeaveIt, "By the mailbox. The porch is not up to code."},
-    {Spot::Mailbox, kInPerson, "I'll be at the mailbox. I need the steps."},
-    {Spot::Mailbox, kInPerson, "Meet me at the mailbox. My in-laws are in there."},
     {Spot::Corner, kInPerson, "I'm on the corner. Not like that."},
     {Spot::Corner, kInPerson, "Meet me on the corner. My car just got towed."},
     {Spot::Corner, kInPerson, "I'm at the crossing. Look for the hungry one."},

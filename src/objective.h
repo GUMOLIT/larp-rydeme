@@ -24,7 +24,6 @@ inline std::string tripTo(const Offer& order) {
     const std::string customer = order.who().name;
     switch (order.note().spot) {
         case Spot::BackDoor: return "Take the order around the back of " + customer + "'s house";
-        case Spot::Mailbox: return "Take the order to " + customer + "'s mailbox";
         case Spot::Corner: return "Meet " + customer + " on the corner";
         default: return "Take the order to " + customer;
     }
