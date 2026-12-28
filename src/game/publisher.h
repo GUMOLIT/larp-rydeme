@@ -18,7 +18,11 @@ public:
         for (int i = 0; i < pages::kNumberCount; i++) numbers_[at(i)] = number(pages::kNumberNames[i]);
         for (int i = 0; i < pages::kSwitchCount; i++) switches_[at(i)] = flag(pages::kSwitchNames[i]);
         for (int i = 0; i < pages::kSizeCount; i++)
-            sizes_[at(i)] = static_cast<int>(_UNNAMED::VI_DATABINDING_ADD_DATA_FLOAT_BY_HASH(root_, static_cast<int>(names::joaat(pages::kSizeNames[i])), 0));
+            sizes_[at(i)] = decimal(pages::kSizeNames[i]);
+        for (int i = 0; i < pages::kPlaceCount; i++) {
+            const std::string name = pages::kPlaceNames[i];
+            across_[at(i)] = decimal("x_" + name), down_[at(i)] = decimal("y_" + name);
+        }
         tileFocused_ = flag("tile_focused");
     }
 
@@ -26,6 +30,10 @@ public:
         for (int i = 0; i < pages::kTextCount; i++) say(i, view.texts[at(i)]);
         for (int i = 0; i < pages::kSwitchCount; i++) write(switches_[at(i)], switchNow_[at(i)], view.switches[at(i)]);
         for (int i = 0; i < pages::kSizeCount; i++) write(sizes_[at(i)], sizeNow_[at(i)], std::round(view.sizes[at(i)]));
+        for (int i = 0; i < pages::kPlaceCount; i++) {
+            write(across_[at(i)], acrossNow_[at(i)], std::round(view.places[at(i)].x - pages::kHalfWidth[i]));
+            write(down_[at(i)], downNow_[at(i)], std::round(view.places[at(i)].y - pages::kHalfHeight[i]));
+        }
         write(numbers_[at(static_cast<int>(pages::Number::Focus))], focusNow_, focus);
         write(numbers_[at(static_cast<int>(pages::Number::Page))], pageNow_, static_cast<int>(view.page));
     }
@@ -34,7 +42,7 @@ public:
 
     // Everything is written again at the next show: a loaded save can start with an empty data store.
     void forget() {
-        switchNow_ = {}, sizeNow_ = {};
+        switchNow_ = {}, sizeNow_ = {}, acrossNow_ = {}, downNow_ = {};
         focusNow_ = pageNow_ = {};
         tileFocusedNow_ = {};
         for (int i = 0; i < pages::kTextCount; i++) DATABINDING::_DATABINDING_WRITE_DATA_INT(turns_[at(i)], turnNow_[at(i)]);
@@ -43,6 +51,7 @@ public:
 private:
     static size_t at(int i) { return static_cast<size_t>(i); }
     int number(const std::string& name) { return static_cast<int>(DATABINDING::_DATABINDING_ADD_DATA_INT_BY_HASH(root_, names::joaat(name), 0)); }
+    int decimal(const std::string& name) { return static_cast<int>(_UNNAMED::VI_DATABINDING_ADD_DATA_FLOAT_BY_HASH(root_, static_cast<int>(names::joaat(name)), 0)); }
     int flag(const char* name) { return static_cast<int>(DATABINDING::_DATABINDING_ADD_DATA_BOOL_BY_HASH(root_, names::joaat(name), FALSE)); }
 
     static void write(int entry, std::optional<bool>& now, bool value) {
@@ -75,6 +84,8 @@ private:
     std::array<std::optional<bool>, pages::kSwitchCount> switchNow_;
     std::array<int, pages::kSizeCount> sizes_{};
     std::array<std::optional<float>, pages::kSizeCount> sizeNow_;
+    std::array<int, pages::kPlaceCount> across_{}, down_{};
+    std::array<std::optional<float>, pages::kPlaceCount> acrossNow_, downNow_;
     std::optional<int> focusNow_, pageNow_;
     std::optional<bool> tileFocusedNow_;
 };

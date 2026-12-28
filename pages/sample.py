@@ -3,29 +3,33 @@
 RED, GREY = True, False
 
 BUTTON_WORDS = [
-    [("Go online", RED), ("Earnings", GREY), ("Ratings", GREY)],
+    [("Go online", RED), ("Directions to hotspot", GREY), ("Earnings", GREY), ("Ratings", GREY)],
     [("Earn by Offer", RED), ("Earn by Time", GREY)],
-    [("Pause orders", GREY), ("Earnings", GREY), ("Go offline", GREY)],
+    [("Directions to hotspot", GREY), ("Pause orders", GREY), ("Earnings", GREY), ("Go offline", GREY)],
     [("Resume", RED), ("Remind me at rush hour", GREY), ("Go offline", GREY)],
     [("Accept  0:38", RED), ("Decline", GREY)],
     [("Decline offer", RED), ("Keep offer", GREY)],
-    [("Arrived at store", RED), ("Unassign", GREY)],
-    [("Confirm pickup", RED), ("Unassign", GREY)],
-    [("Directions", RED), ("Unassign", GREY)],
-    [("Take photo", RED), ("Unassign", GREY)],
+    [("Arrived at store", RED), ("Help", GREY)],
+    [("Confirm pickup", RED), ("Say you're still waiting", GREY), ("Help", GREY)],
+    [("Directions", RED), ("Help", GREY)],
+    [("Take photo", RED), ("Message customer", GREY), ("Help", GREY)],
     [("Unassign order", RED), ("Keep order", GREY)],
     [("Keep driving", RED), ("Go offline", GREY)],
     [("Done", RED), ("Remind me at rush hour", GREY)],
     [("Cash out $41.00", RED), ("Last days", GREY), ("Back", GREY)],
     [("Back", GREY)],
     [("Back", GREY)],
+    [("Message customer", GREY), ("Take a break after this order", GREY), ("Unassign", GREY), ("Back", GREY)],
+    [("Still waiting for the kitchen", GREY), ("Which entrance?", GREY), ("Call", GREY), ("Back", GREY)],
+    [("4 8 2 1", GREY), ("4 8 2 7", GREY), ("4 8 9 1", GREY), ("Ask again", GREY)],
+    [("Add to route  0:38", RED), ("Decline", GREY)],
     [],
 ]
 
 SWITCHES_ON = {
-    *(f"day_{i}_shown" for i in range(7)), "has_badge",
+    *(f"day_{i}_shown" for i in range(7)), "has_badge", "chat_0_mine", "chat_1_theirs", "chat_2_mine", "chat_3_theirs",
     "needs_photo", "dish_0", "dish_1", "dish_2", "dish_3", "dish_0_packed", "dish_1_packed", "late"}
-WIDTHS = {"countdown": 560, "condition": 640, **{f"day_{i}_bar": 784 - i * 90 for i in range(7)}}
+WIDTHS = {"countdown": 560, "condition": 640, "wait": 400, **{f"day_{i}_bar": 784 - i * 90 for i in range(7)}}
 
 WORDS = {
     "week": "$142.60",
@@ -33,6 +37,10 @@ WORDS = {
     "zone": "LEONIDA: Vice City Downtown",
     "headline": "Stay busy with lots of offers",
     "wait": "1 to 2 min",
+    "hotspot_words": "Nearest hotspot",
+    "hotspot_name": "Pollo Diablo",
+    "hotspot_away": "1.2 mi, half the wait",
+    "hotspot_line": "Hotspot: Pollo Diablo, 1.2 mi away",
     "by_offer": "$2 to $4 peak pay right now",
     "by_time": "$14.50 per hour + tips",
     "looking": "Looking for offers...",
@@ -53,6 +61,20 @@ WORDS = {
     "decline_words": "This is your second decline within an hour. Hotbox takes you off Earn by Time and you go on by offer.",
     "unassign_words": "Your completion rate counts the last 100 orders you accepted. Hotbox drivers must stay at 90% or more.",
     "reminder": "Hotbox will tell you when lunch, dinner and their peak pay begin.",
+    "offer_dropoff_title": "2 customer dropoffs",
+    "add_on_words": "Saying no doesn't change this order.",
+    "names": "Kayleigh U. + Dwayne P.",
+    "help_order": "Beach Ramen & Sushi for Kayleigh U.",
+    "leave_title": "If you unassign now",
+    "leave_words": "Your completion rate goes to 97%. Hotbox drivers must stay at 90% or more.",
+    "after_this": "You take a break after this order. No new offers until you resume.",
+    "chat_0": "Still waiting for the kitchen. Sorry!",
+    "chat_1": "Take your time. I'm not going anywhere.",
+    "chat_2": "Which entrance is it?",
+    "chat_3": "The front door. Big flat thing with a handle.",
+    "pin_words": "Kayleigh U. told you four digits as you handed over the order. Which ones?",
+    "meeting_title": "Waiting for Kayleigh U.",
+    "meeting_words": "If nobody comes, support sorts it out with you.",
     "acceptance_after": "86%",
     "completion_after": "97%",
     "deadline": "Late by 1 min",
@@ -96,3 +118,34 @@ WORDS = {
     "completion": "98%",
     "on_time": "95%",
 }
+
+
+def has_map(page):
+    return page in ("home", "looking", "offer", "add_on", "to_store", "to_customer")
+
+
+def along(points, part):
+    """The place at PART of the way through POINTS."""
+    at = part * (len(points) - 1)
+    i = min(int(at), len(points) - 2)
+    (x, y), (u, v) = points[i], points[i + 1]
+    return x + (u - x) * (at - i), y + (v - y) * (at - i)
+
+
+def spot(page, name):
+    """Where something stands on the preview's map; None hides it."""
+    kind, _, index = name.rpartition("_")
+    first, second = [(150, 330), (300, 340), (330, 250), (430, 240)], [(430, 240), (560, 230), (590, 130), (700, 120)]
+    streets = [[(0, 340), (864, 330)], [(330, 0), (330, 560)], [(0, 60), (590, 130), (864, 420)], [(600, 0), (560, 230), (430, 560)]]
+    shows = {
+        "offer": ("driver", "store", "door", "to_store", "to_door"), "add_on": ("driver", "store", "door", "second_door", "to_store", "to_door"),
+        "to_store": ("driver", "store", "to_store"), "to_customer": ("driver", "door", "to_door"),
+    }.get(page, ("driver", "hotspot", "to_store"))
+    if kind == "street":
+        return along(streets[int(index) // 40], int(index) % 40 / 39)
+    if kind in shows and kind != "hotspot":
+        return along(first if kind == "to_store" else second, int(index) / 59)
+    if kind == "hotspot" and "hotspot" in shows:
+        return [(430, 240), (640, 300), (740, 420), (90, 420)][int(index)]
+    places = {"driver": second[0] if page == "to_customer" else first[0], "store": first[-1], "door": second[-1], "second_door": (780, 260)}
+    return places[name] if name in shows else None

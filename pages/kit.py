@@ -3,6 +3,7 @@
 import xml.etree.ElementTree as ET
 
 WIDTH, HEIGHT = 864, 1536
+NOWHERE = -400
 ROOT = "ScriptDatastoreRoot.larphotbox"
 
 RED = "COLOR_PHONE_OS_RED"
@@ -26,6 +27,7 @@ class Names:
 
     def __init__(self):
         self.texts, self.numbers, self.switches, self.sizes = [], [], [], []
+        self.places = {}  # and half the width and height of what stands there
 
     @staticmethod
     def _use(names, name):
@@ -223,6 +225,36 @@ def panel(x, y, width, height, *children, visible=None, name=None):
         node("Name", text=name) if name else _name("PAN"),
         node("Children", *children),
         type="rage__fwuiPanel",
+    )
+
+
+def placed(name, width, height, *parts, kind="rage__fwuiPanel"):
+    """Something on a canvas whose middle the plugin moves around."""
+    names.places[name] = (width / 2, height / 2)
+    size = layout(0, 0, width, height)
+    return node(
+        "Item",
+        size,
+        links(link("DependencyLayoutParams.Left", f"x_{name}"), link("DependencyLayoutParams.Top", f"y_{name}")),
+        node("DependencyLayoutParams", number("Left", NOWHERE), number("Top", NOWHERE), type="rage__CanvasChildParams"),
+        _name("SPOT"),
+        *parts,
+        type=kind,
+    )
+
+
+def placed_dot(name, size, color):
+    return placed(name, size, size, node("Color", text=color), corners(size / 2), kind="UIRectangle")
+
+
+def canvas(width, height, *children, when=None):
+    return node(
+        "Item",
+        layout(0, 0, width, height),
+        links(shown_if(when)),
+        node("Name", text="CV_Hotbox_Map"),
+        node("Children", *children),
+        type="rage__fwuiCanvas",
     )
 
 

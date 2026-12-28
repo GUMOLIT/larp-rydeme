@@ -1,40 +1,6 @@
-#include "../src/objective.h"
-#include "../src/rules/driver.h"
 #include "../src/rules/welcome.h"
-#include "check.h"
+#include "player.h"
 
-using namespace hotbox;
-
-namespace {
-const Point kPolloDiablo{-1626, -497, 4};
-
-struct Player {
-    Driver driver{7};
-    World world;
-    std::vector<Event> seen;
-
-    explicit Player(uint64_t seed = 7) : driver(seed) { world.player = kPolloDiablo, driver.chances = kNothingUnusual; }
-    void press(Action a) { driver.press(a, world), collect(); }
-    void pass(double seconds) {
-        for (double end = world.seconds + seconds; world.seconds < end;) world.seconds += 0.25, driver.tick(world), collect();
-    }
-    void collect() {
-        for (Event e : driver.takeEvents()) seen.push_back(e);
-    }
-    bool saw(Event e) const { return std::find(seen.begin(), seen.end(), e) != seen.end(); }
-    void start(Mode mode = Mode::ByOffer) { press(Action::GoOnline), press(mode == Mode::ByOffer ? Action::ByOffer : Action::ByTime); }
-    void waitForOffer() {
-        for (int i = 0; i < 400 && driver.page() != Page::Offer; i++) pass(0.5);
-    }
-    void goToTarget() { driver.target(world.player); }
-    void pickUp() {
-        press(Action::Accept), goToTarget(), press(Action::ArrivedAtStore), press(Action::AskStaff), pass(30), press(Action::ConfirmPickup);
-    }
-    void handOver() {
-        goToTarget(), press(Action::ArrivedAtCustomer), press(Action::TakePhoto), press(Action::CompleteDelivery);
-    }
-};
-}  // namespace
 
 TEST("a courier is welcome on the doorstep until they had time to leave") {
     const Point door{100, 100, 0}, porch{101, 101, 0}, street{140, 100, 0};
@@ -224,7 +190,7 @@ TEST("every restaurant has doors to deliver to and fair offers") {
         CHECK(!placesNear(merchant.inside(), Spot::FrontDoor).empty());
         for (int i = 0; i < 200; i++) {
             Offer offer;
-            CHECK(makeOffer(random, merchant.inside(), i % 24, Mode::ByOffer, offer));
+            CHECK(makeOffer(random, {merchant.inside(), i % 24, Mode::ByOffer, Tier::Plain, kNothingUnusual}, offer));
             CHECK(offer.guaranteed() >= 225 && offer.guaranteed() <= offer.total() && offer.total() < 6000);
             CHECK(offer.mayBeHigher() == (offer.guaranteed() < offer.total()));
             CHECK(!offer.dishes.empty() && offer.dishes.size() <= 4);
@@ -297,7 +263,7 @@ TEST("a high level brings better offers") {
         int priority = 0;
         for (int i = 0; i < 2000; i++) {
             Offer offer;
-            CHECK(makeOfferFor(tier, random, kPolloDiablo, 12, Mode::ByOffer, offer));
+            CHECK(makeBestOffer(random, {kPolloDiablo, 12, Mode::ByOffer, tier, kNothingUnusual}, offer));
             sum += offer.total() / (offer.miles + 1.0), priority += offer.isPriority;
         }
         CHECK((priority > 0) == (tier != Tier::Plain));
@@ -368,22 +334,6 @@ TEST("reaching the marker is arriving, and the line on screen says what comes ne
     CHECK(objective(p.driver, p.world).empty());
 }
 
-namespace {
-// Goes online until an order comes that is as WANTED, and takes it to the restaurant.
-template <typename Wanted>
-Player atTheStore(Wanted wanted) {
-    for (uint64_t seed = 1;; seed++) {
-        Player p(seed);
-        p.start(), p.waitForOffer();
-        if (p.driver.page() != Page::Offer || !wanted(p.driver.offer())) continue;
-        p.press(Action::Accept), p.goToTarget(), p.pass(40);
-        return p;
-    }
-}
-Player atTheCounter(Spot spot, bool inPerson) {
-    return atTheStore([=](const Offer& o) { return o.note().spot == spot && o.note().inPerson == inPerson && !o.askStaff; });
-}
-}  // namespace
 
 TEST("the order is picked up by taking the bag") {
     Player p = atTheCounter(Spot::FrontDoor, kLeaveIt);
@@ -529,7 +479,7 @@ TEST("orders go to the place their note asks for") {
     int seen[std::size(kSpots)] = {}, asked = 0;
     for (int i = 0; i < 1000; i++) {
         Offer offer;
-        if (!makeOffer(random, kMerchants[i % kMerchantCount].inside(), 12, Mode::ByOffer, offer)) continue;
+        if (!makeOffer(random, {kMerchants[i % kMerchantCount].inside(), 12, Mode::ByOffer, Tier::Plain, kNothingUnusual}, offer)) continue;
         const std::vector<Address> places = placesNear(offer.store, offer.note().spot);
         CHECK(std::any_of(places.begin(), places.end(), [&](const Address& a) { return flatDistance(a.at, offer.door) < 0.1f; }));
         seen[static_cast<int>(offer.note().spot)]++;

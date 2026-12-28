@@ -91,7 +91,7 @@ TEST("an offer that comes under the thumb is not taken by the press") {
     Screen screen;
     driver.press(Action::GoOnline, world), driver.press(Action::ByOffer, world);
     screen.paint(driver, world, {}, 1);
-    world.seconds = 300, driver.tick(world);
+    world.seconds = 297, driver.tick(world), world.seconds = 300, driver.tick(world);
     CHECK(screen.paint(driver, world, {}, 300).page == pages::Shown::Offer);
     CHECK(!screen.meaning(Press::Button0, 300.2) && screen.meaning(Press::Button0, 300.8) == Action::Accept);
 }

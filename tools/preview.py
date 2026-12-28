@@ -8,7 +8,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "pages")]
 
 import hotbox  # noqa: E402
-from sample import BUTTON_WORDS, SWITCHES_ON, WIDTHS, WORDS  # noqa: E402
+from sample import BUTTON_WORDS, SWITCHES_ON, WIDTHS, WORDS, has_map, spot  # noqa: E402
 
 COLOURS = {
     "COLOR_PHONE_OS_RED": "#e42a20", "COLOR_HEAT": "#7a1919", "COLOR_TEXT_DARK_EMPHASIS_XHIGH": "#111111",
@@ -55,7 +55,7 @@ def is_on(switch, page):
         shown = BUTTON_WORDS[page]
         if int(index) >= len(shown):
             return False
-        return what == "shown" or shown[int(index)][1]
+        return what == "shown" or (what == "filled" and shown[int(index)][0] != "Decline") or (what == "red" and shown[int(index)][1])
     return switch in SWITCHES_ON
 
 
@@ -71,9 +71,18 @@ def draw(element, page):
                 return ""
         elif name == "^.^.BehaviorSet.Behaviors.focusable.Focused":
             return ""
+        elif name == "map":
+            if not has_map(hotbox.PAGES[page].__name__):
+                return ""
         elif is_on(name, page) == (item.find("Converter/Invert") is not None):
             return ""
     x, y = value(element, "LayoutParams/leftMargin", 0), value(element, "LayoutParams/topMargin", 0)
+    _, place = bound(element, "DependencyLayoutParams.Left")
+    if place is not None:
+        middle = spot(hotbox.PAGES[page].__name__, place.removeprefix("x_"))
+        if middle is None:
+            return ""
+        x, y = middle[0] - value(element, "LayoutParams/width") / 2, middle[1] - value(element, "LayoutParams/height") / 2
     width, height = value(element, "LayoutParams/width"), value(element, "LayoutParams/height")
     if element.findtext("LayoutParams/verticalAlignment") == "VALIGN_BOTTOM":
         y = hotbox.button_area(hotbox.BUTTONS_ON[hotbox.PAGES[page].__name__])

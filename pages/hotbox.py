@@ -1,15 +1,17 @@
-"""The Hotbox app's pages, in the order of `hotbox::Page` in src/rules/driver.h, with the splash last."""
+"""The Hotbox app's pages, in the order of `hotbox::Page` in src/rules/steps.h, with the splash last."""
 
 from art import *
 
-BUTTONS = 3
+BUTTONS = 4
+MAP_TOP = 500  # of the white sheet over the map
 DAYS = 7  # that the record keeps
 BUTTON_HEIGHT, BUTTON_GAP, BUTTON_FLOOR = 112, 20, 60
 
 
 BUTTONS_ON = {
-    "home": 3, "choose_mode": 2, "looking": 3, "paused": 3, "offer": 2, "confirm_decline": 2, "to_store": 2, "at_store": 2,
-    "to_customer": 2, "at_customer": 2, "confirm_unassign": 2, "paid": 2, "ended": 2, "earnings": 3, "ratings": 1, "history": 1, "splash": 1,
+    "home": 4, "choose_mode": 2, "looking": 4, "paused": 3, "offer": 2, "confirm_decline": 2, "to_store": 2, "at_store": 3,
+    "to_customer": 2, "at_customer": 3, "confirm_unassign": 2, "paid": 2, "ended": 2, "earnings": 3, "ratings": 1, "history": 1,
+    "help_page": 4, "messages": 4, "pin_code": 4, "add_on": 2, "splash": 1,
 }
 
 
@@ -20,10 +22,10 @@ def button_area(count):
 
 def week_chip():
     return [
-        rect(272, 56, 320, 120, LINE, 60),
-        rect(274, 56, 316, 116, WHITE, 58),
-        text(272, 66, 320, slot="week", size=44, bold=True, align="CENTER"),
-        text(272, 118, 320, "This week", size=32, color=SOFT, align="CENTER"),
+        rect(MARGIN, 40, 320, 120, LINE, 60),
+        rect(MARGIN + 2, 40, 316, 116, WHITE, 58),
+        text(MARGIN, 50, 320, slot="week", size=44, bold=True, align="CENTER"),
+        text(MARGIN, 102, 320, "This week", size=32, color=SOFT, align="CENTER"),
     ]
 
 
@@ -34,20 +36,22 @@ def busy_pill(x, y, slot="busy"):
     ]
 
 
+def map_page(*words):
+    return [*week_chip(), *busy_pill(WIDTH - MARGIN - 260, 60), *sheet(MAP_TOP), *words]
+
+
 def home():
-    top = 640
-    return [
-        *city_map(top),
-        *week_chip(),
-        *busy_pill(290, 250),
-        *dot(424, 470),
-        *sheet(top),
-        text(MARGIN, top + 34, INNER, slot="zone", size=40, color=SOFT),
-        text(MARGIN, top + 86, INNER, slot="headline", size=60, bold=True, lines=2),
-        card(top + 262, 140),
-        text(MARGIN + 28, top + 276, INNER, "Avg. offer wait", size=40, color=SOFT),
-        text(MARGIN + 28, top + 330, INNER, slot="wait", size=44, bold=True),
-    ]
+    top, half = MAP_TOP, INNER // 2
+    return map_page(
+        text(MARGIN, top + 24, INNER, slot="zone", size=40, color=SOFT),
+        text(MARGIN, top + 74, INNER, slot="headline", size=56, bold=True, lines=2),
+        card(top + 250, 190),
+        text(MARGIN + 28, top + 268, half - 40, "Avg. offer wait", size=36, color=SOFT),
+        text(MARGIN + 28, top + 318, half - 40, slot="wait", size=44, bold=True),
+        text(MARGIN + half, top + 268, half - 20, slot="hotspot_words", size=36, color=SOFT),
+        text(MARGIN + half, top + 318, half - 20, slot="hotspot_name", size=44, bold=True),
+        text(MARGIN + half, top + 378, half - 20, slot="hotspot_away", size=36, color=SOFT),
+    )
 
 
 def choose_mode():
@@ -67,20 +71,16 @@ def choose_mode():
 
 
 def looking():
-    top = 640
-    return [
-        *city_map(top),
-        *week_chip(),
-        *busy_pill(290, 250),
-        *dot(424, 470),
-        *sheet(top),
-        text(MARGIN, top + 40, INNER, slot="looking", size=60, bold=True),
-        text(MARGIN, top + 126, INNER, slot="looking_hint", size=40, color=SOFT, lines=2),
-        divider(top + 244),
-        *stat(MARGIN, top + 268, 261, "shift_earned", "This shift"),
-        *stat(MARGIN + 261, top + 268, 261, "shift_deliveries", "Deliveries"),
-        *stat(MARGIN + 522, top + 268, 261, "shift_acceptance", "Accepted"),
-    ]
+    top = MAP_TOP
+    return map_page(
+        text(MARGIN, top + 24, INNER, slot="looking", size=56, bold=True),
+        text(MARGIN, top + 100, INNER, slot="looking_hint", size=40, color=SOFT, lines=2),
+        text(MARGIN, top + 214, INNER, slot="hotspot_line", size=40, bold=True),
+        divider(top + 284),
+        *stat(MARGIN, top + 304, 261, "shift_earned", "This shift"),
+        *stat(MARGIN + 261, top + 304, 261, "shift_deliveries", "Deliveries"),
+        *stat(MARGIN + 522, top + 304, 261, "shift_acceptance", "Accepted"),
+    )
 
 
 def paused():
@@ -96,15 +96,8 @@ def paused():
 
 
 def offer():
-    top = 500
+    top = MAP_TOP
     return [
-        *city_map(top, zone=False),
-        rect(182, 380, 252, 12, INK),
-        rect(422, 180, 12, 212, INK),
-        rect(422, 180, 212, 12, INK),
-        *dot(188, 386),
-        *pin(428, 300, "P", INK),
-        *pin(628, 186, "D", RED),
         *sheet(top),
         meter(MARGIN, top + 34, INNER, 12, RED, "countdown"),
         rect(MARGIN + 404, top - 44, 380, 72, INK, 36, when="has_badge"),
@@ -118,9 +111,14 @@ def offer():
         rect(MARGIN + 4, top + 370, 28, 28, INK, 14),
         rect(MARGIN + 15, top + 398, 6, 104, LINE),
         rect(MARGIN + 4, top + 502, 28, 28, RED),
-        text(MARGIN + 60, top + 486, INNER - 60, "Customer dropoff", size=48, bold=True),
+        text(MARGIN + 60, top + 486, INNER - 60, slot="offer_dropoff_title", size=48, bold=True),
         text(MARGIN + 60, top + 550, INNER - 60, slot="offer_dropoff", size=40, color=SOFT),
+        text(MARGIN, top + 634, INNER, slot="add_on_words", size=40, color=SOFT),
     ]
+
+
+def add_on():
+    return offer()
 
 
 def confirm(title, words, slot):
@@ -141,14 +139,9 @@ def confirm_decline():
     )
 
 
-def trip(kind, slot_name, slot_place):
+def trip(slot_name, slot_place):
     top = 420
     return [
-        *city_map(top, zone=False),
-        rect(182, 300, 452, 12, INK),
-        rect(622, 150, 12, 162, INK),
-        *dot(188, 306),
-        *pin(628, 156, "P" if kind == "Pick up" else "D", INK if kind == "Pick up" else RED),
         *sheet(top),
         *two_colors("late", RED, SOFT, MARGIN, top + 36, 480, slot="deadline", size=40, bold=True),
         text(MARGIN + 480, top + 36, INNER - 480, slot="away", size=40, color=SOFT, align="RIGHT"),
@@ -161,9 +154,9 @@ def trip(kind, slot_name, slot_place):
 def to_store():
     top = 420
     return [
-        *trip("Pick up", "store_name", "store_place"),
+        *trip("store_name", "store_place"),
         text(MARGIN, top + 286, INNER, "Order for", size=40, color=SOFT),
-        text(MARGIN, top + 336, INNER, slot="customer", size=52, bold=True),
+        text(MARGIN, top + 336, INNER, slot="names", size=52, bold=True),
         text(MARGIN, top + 406, INNER, slot="item_count", size=44, color=SOFT),
         card(top + 500, 190),
         text(MARGIN + 28, top + 520, INNER - 56, slot="store_tip", size=40, color=SOFT, lines=3),
@@ -183,7 +176,7 @@ def at_store():
         *paper("Pick up order"),
         text(MARGIN, 180, INNER, slot="store_name", size=44, color=SOFT),
         text(MARGIN, 262, INNER, "Tell them the name", size=40, color=SOFT),
-        text(MARGIN, 312, INNER, slot="customer", size=72, bold=True),
+        text(MARGIN, 312, INNER, slot="names", size=64, bold=True),
         card(440, 400),
         *rows,
         rect(MARGIN, 880, INNER, 120, PAPER, 20),
@@ -196,7 +189,7 @@ def at_store():
 def to_customer():
     top = 420
     return [
-        *trip("Deliver", "customer", "door_place"),
+        *trip("customer", "door_place"),
         text(MARGIN, top + 286, INNER, slot="handoff", size=44, bold=True),
         rect(MARGIN, top + 356, INNER, 190, PAPER, 20),
         text(MARGIN + 28, top + 376, INNER - 56, slot="note", size=44, lines=3),
@@ -210,18 +203,21 @@ def at_customer():
         *paper("Drop off"),
         text(MARGIN, 180, INNER, slot="door_place", size=44, color=SOFT),
         text(MARGIN, 262, INNER, slot="customer", size=72, bold=True),
-        text(MARGIN, 380, INNER, slot="handoff", size=48, bold=True),
-        rect(MARGIN, 460, INNER, 190, PAPER, 20),
-        text(MARGIN + 28, 480, INNER - 56, slot="note", size=44, lines=3),
-        rect(MARGIN, 700, INNER, 420, PAPER, 20, when="needs_photo"),
-        picture(342, 740, 180, "APP_ICON_CAMERA", when="needs_photo"),
-        text(MARGIN + 28, 960, INNER - 56, slot="photo_hint", size=44, color=SOFT, align="CENTER", lines=2, when="needs_photo"),
+        text(MARGIN, 366, INNER, slot="handoff", size=48, bold=True),
+        rect(MARGIN, 440, INNER, 190, PAPER, 20),
+        text(MARGIN + 28, 460, INNER - 56, slot="note", size=44, lines=3),
+        rect(MARGIN, 660, INNER, 400, PAPER, 20),
+        picture(342, 690, 180, "APP_ICON_CAMERA", when="needs_photo"),
+        text(MARGIN + 28, 896, INNER - 56, slot="photo_hint", size=44, color=SOFT, align="CENTER", lines=2, when="needs_photo"),
+        text(MARGIN + 28, 700, INNER - 56, slot="meeting_title", size=52, bold=True, align="CENTER", when="needs_customer"),
+        text(MARGIN + 28, 790, INNER - 56, slot="meeting_words", size=44, color=SOFT, align="CENTER", lines=3, when="needs_customer"),
+        meter(MARGIN + 60, 1000, INNER - 120, 16, RED, "wait", when="waits_for_customer"),
     ]
 
 
 def confirm_unassign():
     return confirm(
-        "Unassign this order?",
+        "Leave this order?",
         "unassign_words",
         "completion_after",
     )
@@ -317,6 +313,47 @@ def history():
     ]
 
 
+def help_page():
+    return [
+        *paper("Help"),
+        text(MARGIN, 180, INNER, slot="help_order", size=44, color=SOFT),
+        text(MARGIN, 250, INNER, slot="handoff", size=48, bold=True),
+        rect(MARGIN, 330, INNER, 190, PAPER, 20),
+        text(MARGIN + 28, 350, INNER - 56, slot="note", size=44, lines=3),
+        card(550, 240),
+        text(MARGIN + 28, 570, INNER - 56, slot="leave_title", size=44, bold=True),
+        text(MARGIN + 28, 630, INNER - 56, slot="leave_words", size=40, color=SOFT, lines=3),
+        text(MARGIN, 830, INNER, slot="after_this", size=40, color=SOFT, lines=2),
+    ]
+
+
+def messages():
+    bubbles = []
+    for i in range(4):
+        y, mine, theirs = 190 + i * 190, f"chat_{i}_mine", f"chat_{i}_theirs"
+        bubbles += [
+            rect(MARGIN + 160, y, INNER - 160, 170, BLUE, 36, when=mine),
+            text(MARGIN + 190, y + 20, INNER - 220, slot=f"chat_{i}", size=44, color=LIGHT_INK, lines=2, when=mine),
+            rect(MARGIN, y, INNER - 160, 170, PAPER, 36, when=theirs),
+            text(MARGIN + 30, y + 20, INNER - 220, slot=f"chat_{i}", size=44, lines=2, when=theirs),
+        ]
+    return [
+        rect(0, 0, WIDTH, HEIGHT, WHITE),
+        text(MARGIN, 84, INNER, slot="customer", size=68, bold=True),
+        *bubbles,
+        text(MARGIN, 210, INNER, "Nothing yet. A short message goes a long way.", size=44, color=SOFT, lines=2, when="chat_empty"),
+    ]
+
+
+def pin_code():
+    return [
+        *paper("Enter their PIN"),
+        text(MARGIN, 210, INNER, slot="pin_words", size=48, lines=3),
+        rect(MARGIN, 470, INNER, 200, PAPER, 20),
+        text(MARGIN + 28, 494, INNER - 56, "Support asks for a PIN when an order went missing before.", size=44, color=SOFT, lines=3),
+    ]
+
+
 def splash():
     return [
         rect(0, 0, WIDTH, HEIGHT, RED),
@@ -328,7 +365,8 @@ def splash():
 
 PAGES = [
     home, choose_mode, looking, paused, offer, confirm_decline, to_store, at_store, to_customer, at_customer,
-    confirm_unassign, paid, ended, earnings, ratings, history, splash,
+    confirm_unassign, paid, ended, earnings, ratings, history,
+    help_page, messages, pin_code, add_on, splash,
 ]
 
 
@@ -371,7 +409,7 @@ def button(index):
         node("Name", text=f"BTN_Hotbox_{index}"),
         node(
             "Children",
-            rect(8, 8, INNER - 16, BUTTON_HEIGHT - 16, RED, 48, color_if=(red, RED, LINE)),
+            rect(8, 8, INNER - 16, BUTTON_HEIGHT - 16, RED, 48, color_if=(red, RED, LINE), when=f"button_{index}_filled"),
             text(8, 26, INNER - 16, slot=f"button_{index}", size=48, bold=True, align="CENTER", color_if=(red, LIGHT_INK, INK)),
             ring,
         ),
@@ -453,7 +491,7 @@ def screen():
             link("BehaviorSet.Behaviors.back_outside.Enabled", "back_outside"),
         ),
         node("Name", text="SCRN_App_Hotbox"),
-        node("Children", *(page(i, make.__name__, *make()) for i, make in enumerate(PAGES)), buttons()),
+        node("Children", live_map(), *(page(i, make.__name__, *make()) for i, make in enumerate(PAGES)), buttons()),
         node("InputContextType", text="PHONE"),
         node("Screen", node("ID", text="phone_app_hotbox_main")),
     )

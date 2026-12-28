@@ -11,6 +11,7 @@
 #include "game/phone_watch.h"
 #include "game/publisher.h"
 #include "game/record_file.h"
+#include "game/road_finder.h"
 #include "objective.h"
 #include "rules/jolt.h"
 #include "screen.h"
@@ -65,6 +66,7 @@ public:
         publisher_.tileFocused(listener_.tileFocused());
         around_.storeStreet = errand_.storeStreet, around_.doorStreet = errand_.doorStreet;
         setDueTime();
+        findRoads();
         const hotbox::View& view = screen_.paint(driver_, world_, around_, now_);
         publisher_.show(view, screen_.focus(now_));
     }
@@ -92,6 +94,7 @@ private:
         world_.player = Errand::point(ENTITY::GET_ENTITY_COORDS(player_, TRUE));
         world_.onFoot = !PED::IS_PED_IN_ANY_VEHICLE(player_, FALSE, FALSE, FALSE);
         world_.inCar = !world_.onFoot && !PED::IS_PED_ON_ANY_BIKE(player_);
+        world_.hasPeople = settings_.errand.customers;
         around_.hour = world_.hour = CLOCK::GET_CLOCK_HOURS();
         around_.minute = CLOCK::GET_CLOCK_MINUTES();
         if (now_ >= nextSlowLook_) {
@@ -100,6 +103,16 @@ private:
             around_.streetHere = street::nameNear(world_.player);
         }
         return true;
+    }
+
+    // The map needs roads while it can be seen, and an order that comes needs its miles.
+    void findRoads() {
+        around_.roads = nullptr;
+        finder_.step(book_);
+        if (!listener_.open() && !driver_.coming()) return;
+        for (const hotbox::RoadBook::Ask& ask : book_.update(driver_, world_)) finder_.ask(ask);
+        if (const std::optional<float> miles = book_.milesOf(driver_)) driver_.measured(*miles);
+        around_.roads = &book_;
     }
 
     // Once for each order: a time that is worked out again wanders with the rounding of the game's clock.
@@ -121,9 +134,11 @@ private:
 
     // An offer chimes as soon as the player isn't looking at it.
     void announceOffer() {
-        if (driver_.stage() != hotbox::Page::Offer || isAnnounced_ || listener_.open()) return;
+        const hotbox::Offer* extra = driver_.extra();
+        if ((driver_.stage() != hotbox::Page::Offer && !extra) || isAnnounced_ || listener_.open()) return;
         isAnnounced_ = true;
-        buzz_.order("New order from " + std::string(driver_.offer().shop().name) + ". Open Hotbox to accept it.", now_);
+        const std::string store = driver_.asked().shop().name;
+        buzz_.order(extra ? "Another order from " + store + " on your way. Open Hotbox to add it." : "New order from " + store + ". Open Hotbox to accept it.", now_);
         buzz_.badge(phone::kAppId, true);
     }
 
@@ -141,8 +156,17 @@ private:
         const auto action = screen_.meaning(press, now_);
         if (!action) return;
         if (*action == hotbox::Action::Directions) errand_.lead(driver_), Buzz::hint("The route is on your map.");
+        if (*action == hotbox::Action::ToHotspot) leadToHotspot();
         if (*action == hotbox::Action::TakePhoto && settings_.camera) return openCamera();
         driver_.press(*action, world_);
+    }
+
+    void leadToHotspot() {
+        const std::vector<int> hot = hotbox::hotspots(world_.player, world_.hour);
+        if (hot.empty() || hotbox::isAtHotspot(world_.player, world_.hour)) return Buzz::hint("You're at a hotspot already.");
+        const hotbox::Merchant& shop = hotbox::kMerchants[static_cast<size_t>(hot.front())];
+        errand_.leadTo(shop.inside());
+        Buzz::hint(std::string("The route to ") + shop.name + " is on your map.");
     }
 
     void openCamera() {
@@ -154,19 +178,33 @@ private:
     void tell(hotbox::Event event) {
         using hotbox::Event;
         const bool looking = listener_.open();
+        const std::string customer = driver_.offer().who().name;
         switch (event) {
+            case Event::AddOnArrived:
             case Event::OfferArrived: isAnnounced_ = false; break;
             case Event::OfferExpired:
                 buzz_.clear();
                 if (!looking) buzz_.say("You missed an order.", now_);
                 break;
+            case Event::AddOnGone:
             case Event::OfferAccepted: buzz_.clear(); break;
+            case Event::CustomerAnswered:
+                if (!looking) buzz_.say(customer + ": " + driver_.chat().lines().back().words, now_);
+                break;
+            case Event::CustomerNotOut: Buzz::hint(customer + " isn't here yet. Tell them that you are."); break;
+            case Event::CustomerNeverCame:
+                Buzz::hint(driver_.isKept() ? "Nobody came. Support pays you, and the food is yours." : "Nobody came. Leave the order here and take a photo of it.");
+                break;
+            case Event::CustomerSaysPin: hudSubtitle((customer + ": My PIN is " + hotbox::spaced(driver_.meeting().pin()) + ".").c_str(), 6000); break;
+            case Event::WrongPin: Buzz::hint("That isn't the PIN. Ask again if you missed it."); break;
+            case Event::StopDone: buzz_.say("One down. Next: " + customer + ".", now_); break;
+            case Event::SupportCancelled: buzz_.say("Support cancelled the ruined order. You keep the base pay.", now_); break;
             case Event::OrderReady:
                 if (!looking) buzz_.say("The order is ready for pickup.", now_);
                 break;
             case Event::Delivered:
                 if (driver_.isHandedOver())
-                    hudSubtitle((std::string(driver_.offer().who().name) + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
+                    hudSubtitle((customer + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
             case Event::TooFar: Buzz::hint("You're not there yet. Go to the marker."); break;
@@ -195,6 +233,8 @@ private:
             case Event::PickedUp:
             case Event::ReachedDoor:
             case Event::Unassigned:
+            case Event::CustomerComesOut:
+            case Event::NextOrderBegan:
             case Event::WentOffline: break;
         }
         if (!file_.save(driver_.record)) log("The record could not be saved.");
@@ -220,6 +260,8 @@ private:
     phone::Listener listener_;
     Publisher publisher_;
     Errand errand_;
+    hotbox::RoadBook book_;
+    RoadFinder finder_;
     DoorPhoto photo_;
     bool isAnnounced_ = false;
     Buzz buzz_;

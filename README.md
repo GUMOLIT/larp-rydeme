@@ -17,17 +17,23 @@ No game file is changed. To remove the app, delete the files that start with `La
 
 Hotbox is the game's own food delivery company. Open the phone, pick the red tile with the flame and choose **Go online**.
 
-- **Earn by Offer** shows the pay before you accept. **Earn by Time** pays for the time an order takes you, hides the pay and ends when you turn down two orders within an hour of work.
-- Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a new order arrives like a text message and plays the Hotbox chime. Take the phone out and it opens at the offer.
+- **Earn by Offer** shows the pay before you accept. **Earn by Time** pays for the time an order takes you, adds the peak pay of the hour and hides the pay. A second refusal within an hour of work puts you back on **Earn by Offer**.
+- Drive or wait near restaurants. The map in the app shows the hotspots, the restaurants people order from at this hour, and **Directions to hotspot** leads you to the nearest one. Within 200 meters of a hotspot the wait is half as long.
+- An offer shows the way on real roads from you to the restaurant and on to the customer, with its miles, the time it is due, the items and the pay with tips. It runs out after 45 seconds. You can put the phone away while you wait: a new order arrives like a text message and plays the Hotbox chime. Take the phone out and it opens at the offer.
 - An order leads you like a mission: a marker, a route on the map and a line that says what to do next. Your own waypoint stays where you put it.
 - At the restaurant the bag either waits on the counter or the staff have it: focus on them, choose **Ask for Order**, and take it from them the same way when the kitchen is done. Where there is a drive-through you can stay in the car, as when you order there yourself: ask at the speaker, then stop at the window and take it.
 - Carrying is the game's own, as with its grocery bags. Get into a car with the bag, or stow it in a trunk. You can put the bag down anywhere, and the marker leads you back if you forget it.
 - The customer's note says where the order goes: the front door, the back door or a street corner. Some want it left there. Put the bag down, choose **Take photo** and take a picture of it with the phone's camera; the picture stays in your gallery. Others wait for you: walk up, focus on them and choose **Hand Over**. Then complete the delivery on the phone.
-- Crashes, falls and water spoil the food. Late or spoiled orders cost stars and get honest reviews.
-- Lunch, dinner and late nights are busy: offers come faster and carry peak pay.
+- **Help** and **Message customer** are on every page of an order. Write that the kitchen is slow and the customer waits a little longer. Some customers are still inside when you come: tell them that you're here and they come out. If nobody comes within 20 seconds, you leave the order at the door with a photo. On a corner support pays you and you keep the food.
+- Some customers say a PIN when they get their order. Pick it on the phone to complete the delivery.
+- Some offers have two customers. You carry both orders as one bag, and the second bag comes to your hand when the first is delivered. On the way to a customer another restaurant may ask you to add its order to your route. Saying no costs nothing.
+- **Take a break after this order** in Help pauses your shift once the order is paid.
+- Crashes, falls and water spoil the food. Late or spoiled orders cost stars and get honest reviews. If the food is ruined, cancel the order in Help: support pays the base pay and your rate stays as it is.
+- Lunch, dinner and late nights are busy: offers come faster and carry peak pay. The app reminds you when a rush begins if you ask it to on the pause page or after a shift.
+- Some customers add to their tip after the delivery. **Earnings** has your last seven working days with their orders and active time.
 - Your pay collects in the app. **Go offline** sends it to your bank account for free, **Fast Pay** sends it at once for $1.99, once a day.
 
-The app keeps your last 100 ratings, your acceptance, completion and on-time rates, and gives you a level from them, up to Red Hot driver. The record is one for all saves.
+The app keeps your last 100 ratings, your acceptance, completion and on-time rates, and gives you a level from them, up to Red Hot driver. A level brings you the better of two offers more often, and those are marked as priority. The record is one for all saves.
 
 ## Settings
 
@@ -52,7 +58,7 @@ camera = 1                  ; the phone's camera takes the photo. 0 takes it wit
 
 `pages/` describes the app's pages in Python. The build turns them into the game's own layout format, so the game draws them with its own fonts and controls. The plugin hands them over when the game reads its layouts and adds the app's links to the launcher and the home screen on the way.
 
-`src/rules/` holds the delivery rules and `src/view.h` the words of each page. Neither knows about the game, so `./test.sh` tests them without it. `tools/preview.sh` draws every page to `build/preview.png`.
+`src/rules/` holds the delivery rules and `src/view.h` the words of each page. `src/road_book.h` and `src/road_map.h` decide which roads the map needs and draw them with dots. None of them knows about the game, so `./test.sh` tests them without it. `tools/preview.sh` draws every page to `build/preview.png`.
 
 The app uses the game's unused sandbox app and reminder icon. It works beside larp-tv, larp-phone and larp-ma-radio. ViceHook lets four plugins listen to the phone at once: with a fifth, the last one to start goes without.
 

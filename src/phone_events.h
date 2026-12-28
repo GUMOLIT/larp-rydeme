@@ -1,6 +1,7 @@
 // What the phone's script is told about our tile and our buttons.
 #pragma once
 #include <cstdint>
+#include <iterator>
 #include <vector>
 
 #include "names.h"
@@ -14,13 +15,13 @@ inline constexpr uint32_t kTempExitScreen = names::joaat("temp_exit_screen");
 inline constexpr uint32_t kLaunchFocusedApp = 0xE15DE0A1;
 inline constexpr uint32_t kBackParameter = names::joaat("larphotbox_back");
 inline constexpr uint32_t kButtonParameters[] = {names::joaat("larphotbox_button_0"), names::joaat("larphotbox_button_1"),
-                                                 names::joaat("larphotbox_button_2")};
+                                                 names::joaat("larphotbox_button_2"), names::joaat("larphotbox_button_3")};
 
 struct Message {
     uint32_t event = 0, parameter = 0;
 };
 
-enum class Press { Opened, Button0, Button1, Button2, Back };
+enum class Press { Opened, Button0, Button1, Button2, Button3, Back };
 
 class Listener {
 public:
@@ -60,7 +61,7 @@ private:
         open_ = pressed(item) >= 0;
     }
     static int pressed(uint32_t parameter) {
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < static_cast<int>(std::size(kButtonParameters)); i++)
             if (parameter == kButtonParameters[i]) return static_cast<int>(Press::Button0) + i;
         return parameter == kBackParameter ? static_cast<int>(Press::Back) : -1;
     }

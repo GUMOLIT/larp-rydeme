@@ -10,6 +10,9 @@ inline std::string objectiveAtCustomer(const Driver& driver, const World& world)
     const std::string customer = driver.offer().who().name, place = spotWords(driver.offer().note().spot);
     if (!world.onFoot) return "Get out and bring " + customer + " the order";
     if (world.bag == Bag::InTrunk) return "Get the order out of the trunk";
+    if (driver.isKept()) return "Complete the delivery on your phone";
+    if (driver.isHandedOver() && !driver.isCustomerHere())
+        return driver.meeting().isAnnounced() ? "Wait for " + customer : "Tell " + customer + " in the Hotbox app that you're here";
     if (driver.isHandedOver()) {
         if (world.bag == Bag::Unknown || world.bag == Bag::Given) return "Complete the delivery on your phone";
         return world.bag == Bag::OnGround || world.bag == Bag::AtDoor ? "Pick up the order" : "Hand the order to " + customer;

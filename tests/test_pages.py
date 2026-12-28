@@ -35,7 +35,7 @@ def test_the_format_as_the_game_writes_it():
 
 
 def test_pages_follow_the_rules_order():
-    enum = re.search(r"enum class Page \{(.*?)\};", (ROOT / "src/rules/driver.h").read_text(), re.S).group(1)
+    enum = re.search(r"enum class Page \{(.*?)\};", (ROOT / "src/rules/steps.h").read_text(), re.S).group(1)
     rules = [name.strip() for name in enum.split(",") if name.strip()]
     ours = ["".join(part.capitalize() for part in make.__name__.split("_")) for make in hotbox.PAGES]
     assert ours == [*rules, "Splash"]
@@ -51,7 +51,7 @@ def test_names_are_unique_and_lower_case_when_bound():
     fixed = {"focusable", "focus", "selectable"}  # each button's own behaviours
     repeated = {n for n in names if names.count(n) > 1} - fixed
     assert not repeated
-    bound = [f"t_{name}" for name in kit.names.texts] + kit.names.switches + kit.names.numbers + kit.names.sizes
+    bound = [f"t_{name}" for name in kit.names.texts] + kit.names.switches + kit.names.numbers + kit.names.sizes + [f"{axis}_{name}" for name in kit.names.places for axis in "xy"]
     assert all(n == n.lower() for n in bound) and len(set(bound)) == len(bound)
 
 
@@ -70,7 +70,7 @@ def pixels(element, name):
 def test_a_page_keeps_clear_of_its_buttons(index):
     name = hotbox.PAGES[index].__name__
     floor = hotbox.button_area(hotbox.BUTTONS_ON[name])
-    panel = SCREEN.findall("Children/Item")[index]
+    panel = SCREEN.findall("Children/Item")[1 + index]  # the map comes first
     for part in panel.findall("Children/Item"):
         lines = 1
         if part.get("type") == "UIText":

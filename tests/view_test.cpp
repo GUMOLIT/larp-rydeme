@@ -44,11 +44,12 @@ TEST("every page has the buttons its layout has room for") {
         CHECK(w.press(Action::GoOnline)), fits();
         CHECK(w.press(Action::ByOffer)), fits();
         CHECK(w.press(Action::Pause)), fits();
-        CHECK(w.press(Action::Resume)), w.pass(200), fits();
+        CHECK(w.press(Action::Resume)), w.pass(200), w.pass(3), fits();
         CHECK(w.press(Action::Decline)), fits();
         CHECK(w.press(Action::KeepOffer)), CHECK(w.press(Action::Accept)), fits();
-        CHECK(w.press(Action::Unassign)), fits();
-        CHECK(w.press(Action::KeepOrder));
+        CHECK(w.press(Action::OpenHelp)), fits(), CHECK(w.press(Action::OpenMessages)), fits();
+        CHECK(w.press(Action::Back)), CHECK(w.press(Action::Unassign)), fits();
+        CHECK(w.press(Action::KeepOrder)), CHECK(w.press(Action::Back));
         w.driver.target(w.world.player);
         CHECK(w.press(Action::ArrivedAtStore)), fits(), w.pass(60), w.driver.press(Action::AskStaff, w.world);
         CHECK(w.press(Action::ConfirmPickup)), fits();
@@ -64,7 +65,7 @@ TEST("every page has the buttons its layout has room for") {
 
 TEST("an order keeps its address and its due time to the end") {
     Walk w(5);
-    w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200);
+    w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200), w.pass(3);
     const double due = w.driver.dueAt();
     w.pass(20), w.press(Action::Accept), w.driver.target(w.world.player), w.press(Action::ArrivedAtStore), w.pass(60), w.press(Action::ConfirmPickup);
     const std::string before = look(w.driver, w.world).text(pages::Text::DoorPlace);
@@ -86,14 +87,14 @@ TEST("only one of the two Backs is on") {
 TEST("nothing a page can show is longer than a label holds") {
     for (uint64_t seed = 1; seed < 200; seed++) {
         Walk w(seed);
-        w.press(Action::GoOnline), w.press(seed % 2 ? Action::ByOffer : Action::ByTime), w.pass(200), w.press(Action::Accept);
+        w.press(Action::GoOnline), w.press(seed % 2 ? Action::ByOffer : Action::ByTime), w.pass(200), w.pass(3), w.press(Action::Accept);
         for (const std::string& text : look(w.driver, w.world).texts) CHECK(text.size() < 200);
     }
 }
 
 TEST("a deadline past midnight reads as the next morning") {
     Walk w(5);
-    w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200);
+    w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200), w.pass(3);
     CHECK(look(w.driver, w.world).text(pages::Text::OfferTrip).find("AM") != std::string::npos);
 }
 
@@ -111,10 +112,43 @@ TEST("the level's hint names the first thing that is missing") {
 
 TEST("the second refusal of an hour is announced before it is made") {
     Walk w(4);
-    w.press(Action::GoOnline), w.press(Action::ByTime), w.pass(200), w.press(Action::Decline);
+    w.press(Action::GoOnline), w.press(Action::ByTime), w.pass(200), w.pass(3), w.press(Action::Decline);
     CHECK(look(w.driver, w.world).text(pages::Text::DeclineWords).find("second") == std::string::npos);
-    w.press(Action::ReallyDecline), w.pass(200), w.press(Action::Decline);
+    w.press(Action::ReallyDecline), w.pass(200), w.pass(3), w.press(Action::Decline);
     CHECK(look(w.driver, w.world).text(pages::Text::DeclineWords).find("second") != std::string::npos);
+}
+
+TEST("two customers share the store page, and each has the drop-off page alone") {
+    for (uint64_t seed = 1; seed < 400; seed++) {
+        Walk w(seed);
+        w.driver.chances.twoStops = 1;
+        w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200), w.pass(3);
+        if (w.driver.offer().later.empty()) continue;
+        const std::string first = w.driver.offer().who().name, second = w.driver.offer().later.front().who().name;
+        CHECK(look(w.driver, w.world).text(pages::Text::OfferDropoffTitle) == "2 customer dropoffs");
+        CHECK(look(w.driver, w.world).text(pages::Text::Names) == first + " + " + second);
+        CHECK(look(w.driver, w.world).text(pages::Text::Customer) == first);
+        return;
+    }
+    CHECK(false);
+}
+
+TEST("a PIN reads digit by digit, and its page offers three of them") {
+    CHECK(spaced(4821) == "4 8 2 1");
+    for (uint64_t seed = 1; seed < 100; seed++) {
+        Walk w(seed);
+        w.driver.chances.pin = 1;
+        w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200), w.pass(3), w.press(Action::Accept);
+        if (!w.driver.offer().pin) continue;
+        w.driver.target(w.world.player), w.pass(1), w.pass(60), w.driver.press(Action::AskStaff, w.world), w.press(Action::ConfirmPickup);
+        w.driver.target(w.world.player), w.pass(1);
+        CHECK(look(w.driver, w.world).on(pages::Switch::NeedsCustomer) && !look(w.driver, w.world).on(pages::Switch::NeedsPhoto));
+        CHECK(w.press(Action::CompleteDelivery) && w.driver.page() == Page::PinCode);
+        const View v = look(w.driver, w.world);
+        CHECK(v.buttons.size() == 4 && v.buttons[0].label.size() == 7 && v.buttons[3].action == Action::AskPinAgain);
+        return;
+    }
+    CHECK(false);
 }
 
 int main() { return runTests(); }

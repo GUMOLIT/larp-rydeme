@@ -11,13 +11,20 @@ public:
     bool isHere() const { return ped_.valid() && ENTITY::DOES_ENTITY_EXIST(ped_); }
     Ped ped() const { return ped_; }
 
-    void come(const hotbox::Offer& offer, Vector3 to) {
+    // Who is late comes around the house, from a place the player isn't looking at.
+    void come(const hotbox::Offer& offer, Vector3 to, bool isLate) {
         if (isHere() || refused_) return;
-        refused_ = !spawn(offer, to);
+        walks_ = isLate;
+        refused_ = !spawn(offer, isLate ? outOfSight(to) : to);
+        if (refused_ || !isLate) return;
+        TASK::TASK_GO_STRAIGHT_TO_COORD(ped_, to.x, to.y, to.z, kWalk, 20000, 0, 0, 0.3f, 0, 0);
     }
 
-    void lookOutFor(Ped player, double seconds) {
+    void lookOutFor(Ped player, Vector3 door, double seconds) {
         if (!isHere()) return;
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(ped_, TRUE);
+        if (walks_ && std::hypot(at.x - door.x, at.y - door.y) > 1) return;
+        walks_ = false;
         if (!hasGreeted_ && isWithin(player, kGreets)) hasGreeted_ = true, speech::say(ped_, player, speech::kHello);
         if (seconds < nextTurnAt_) return;
         nextTurnAt_ = seconds + 2;
@@ -39,7 +46,22 @@ public:
     }
 
 private:
-    static constexpr float kGreets = 6, kReaches = 2.2f;
+    static constexpr float kWalk = 1, kGreets = 6, kReaches = 2.2f;
+
+    static Vector3 outOfSight(Vector3 door) {
+        constexpr float kAway = 9;
+        Vector3 best = door;
+        for (int turn = 0; turn < 8; turn++) {
+            const float angle = static_cast<float>(turn) * 0.785398f;
+            Vector3 found;
+            const Vector3 look{door.x + kAway * std::cos(angle), door.y + kAway * std::sin(angle), door.z};
+            if (!PATHFIND::GET_SAFE_COORD_FOR_PED(look, FALSE, reinterpret_cast<Any>(&found), 0)) continue;
+            if (std::hypot(found.x - door.x, found.y - door.y) > 16 || std::fabs(found.z - door.z) > 2) continue;
+            best = found;
+            if (!CAM::IS_SPHERE_VISIBLE(found, 1)) break;
+        }
+        return best;
+    }
 
     bool isWithin(Ped player, float metres) const {
         if (!isHere() || ENTITY::IS_ENTITY_DEAD(ped_)) return false;
@@ -65,6 +87,6 @@ private:
     }
 
     Ped ped_;
-    bool refused_ = false, hasGreeted_ = false;
+    bool refused_ = false, hasGreeted_ = false, walks_ = false;
     double nextTurnAt_ = 0;
 };

@@ -18,7 +18,7 @@ public:
     // The page to show now. Call it after the rules moved on.
     const View& paint(const Driver& driver, const World& world, const Surroundings& around, double now) {
         view_ = hotbox::paint(driver, world, around);
-        if (splash(now)) view_.page = pages::Shown::Splash, view_.buttons.clear();
+        if (splash(now)) view_.page = pages::Shown::Splash, view_.buttons.clear(), view_.on(pages::Switch::Map) = false;
         for (int i = 0; i < pages::kButtons; i++) paintButton(i);
         if (view_.page != page_) {
             page_ = view_.page;
@@ -50,11 +50,13 @@ public:
 
 private:
     void paintButton(int i) {
-        constexpr pages::Text kLabels[] = {pages::Text::Button0, pages::Text::Button1, pages::Text::Button2};
-        constexpr pages::Switch kShown[] = {pages::Switch::Button0Shown, pages::Switch::Button1Shown, pages::Switch::Button2Shown};
-        constexpr pages::Switch kRed[] = {pages::Switch::Button0Red, pages::Switch::Button1Red, pages::Switch::Button2Red};
+        constexpr pages::Text kLabels[] = {pages::Text::Button0, pages::Text::Button1, pages::Text::Button2, pages::Text::Button3};
+        constexpr pages::Switch kShown[] = {pages::Switch::Button0Shown, pages::Switch::Button1Shown, pages::Switch::Button2Shown, pages::Switch::Button3Shown};
+        constexpr pages::Switch kRed[] = {pages::Switch::Button0Red, pages::Switch::Button1Red, pages::Switch::Button2Red, pages::Switch::Button3Red};
+        constexpr pages::Switch kFilled[] = {pages::Switch::Button0Filled, pages::Switch::Button1Filled, pages::Switch::Button2Filled, pages::Switch::Button3Filled};
         const bool shown = static_cast<size_t>(i) < view_.buttons.size();
         view_.on(kShown[i]) = shown;
+        view_.on(kFilled[i]) = shown && !view_.buttons[static_cast<size_t>(i)].isQuiet;
         view_.on(kRed[i]) = shown && view_.buttons[static_cast<size_t>(i)].red;
         if (shown) view_.text(kLabels[i]) = view_.buttons[static_cast<size_t>(i)].label;
     }

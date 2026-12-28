@@ -6,35 +6,40 @@ MARGIN = 40
 INNER = WIDTH - 2 * MARGIN
 
 
-def city_map(height, zone=True):
-    streets = [rect(0, y, WIDTH, 14, WHITE) for y in range(90, height, 150)]
-    avenues = [rect(x, 0, 14, height, WHITE) for x in (70, 210, 350, 490, 630)]
-    parts = [
-        rect(0, 0, WIDTH, height, PAPER),
-        *streets,
-        *avenues,
-        rect(420, 0, 26, height, LINE),
-        rect(0, 312, 700, 26, LINE),
-        rect(724, 0, 140, height, WATER, alpha=45),
-        rect(684, 0, 40, height, WATER, alpha=20),
-    ]
-    if zone:
-        parts += [
-            rect(0, 0, 210, height, RED, alpha=8, edge=(RED, 2)),
-            rect(217, 150, 413, height - 150, RED, alpha=18, edge=(DARK_RED, 5)),
-        ]
-    return parts
+MAP_HEIGHT = 560
+ROAD_DOTS, STREET_DOTS, HOTSPOTS = 60, 160, 4
 
 
-def dot(x, y):
-    return [rect(x - 44, y - 44, 88, 88, BLUE, 44, alpha=20), rect(x - 22, y - 22, 44, 44, WHITE, 22), rect(x - 15, y - 15, 30, 30, BLUE, 15)]
+def live_map():
+    """One map for all pages that show one. The plugin draws the roads with dots and moves the pins."""
 
+    def pin(name, letter, color):
+        return placed(
+            name, 68, 68,
+            node("Children", rect(0, 0, 68, 68, color, 34, edge=(WHITE, 5)), text(0, 7, 68, letter, size=40, color=LIGHT_INK, bold=True, align="CENTER")),
+        )
 
-def pin(x, y, letter, color):
-    return [
-        rect(x - 34, y - 34, 68, 68, color, 34, edge=(WHITE, 5)),
-        text(x - 34, y - 27, 68, letter, size=40, color=LIGHT_INK, bold=True, align="CENTER"),
-    ]
+    def hotspot(name):
+        return placed(name, 96, 96, node("Children", rect(0, 0, 96, 96, RED, 48, alpha=22), picture(20, 20, 56, "APP_ICON_REMINDER")))
+
+    driver = [rect(0, 0, 88, 88, BLUE, 44, alpha=20), rect(22, 22, 44, 44, WHITE, 22), rect(29, 29, 30, 30, BLUE, 15)]
+    return panel(
+        0, 0, WIDTH, MAP_HEIGHT,
+        rect(0, 0, WIDTH, MAP_HEIGHT, LINE),
+        canvas(
+            WIDTH, MAP_HEIGHT,
+            *(placed_dot(f"street_{i}", 26, WHITE) for i in range(STREET_DOTS)),
+            *(placed_dot(f"to_store_{i}", 16, INK) for i in range(ROAD_DOTS)),
+            *(placed_dot(f"to_door_{i}", 16, RED) for i in range(ROAD_DOTS)),
+            *(hotspot(f"hotspot_{i}") for i in range(HOTSPOTS)),
+            pin("second_door", "2", RED),
+            pin("door", "D", RED),
+            pin("store", "P", INK),
+            placed("driver", 88, 88, node("Children", *driver)),
+        ),
+        visible=shown_if("map"),
+        name="PAN_Hotbox_Map",
+    )
 
 
 def sheet(top):

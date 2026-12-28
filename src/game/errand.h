@@ -1,5 +1,6 @@
 // The delivery out in the world: the marker and the route, the bag at the counter or the drive-through, and the customer.
 #pragma once
+#include <optional>
 #include <string>
 
 #include "sdk/inc/natives.h"
@@ -39,9 +40,16 @@ public:
 
     void follow(hotbox::Driver& driver, const hotbox::World& world, Ped player) {
         const Leg leg = driver.hasFood() ? Leg::Door : driver.hasOrder() ? Leg::Store : Leg::None;
-        if (leg != leg_) begin(leg, driver);
+        const bool isNextStop = leg == Leg::Door && leg_ == Leg::Door && driver.offer().drops() < stopsLeft_;
+        if (isNextStop) bag_.letGo();
+        if (leg != leg_ || isNextStop) begin(leg, driver), stopsLeft_ = driver.offer().drops(), isBagDue_ = isNextStop && !bagRefused_;
+        // Two orders are carried as one, and the second bag comes to hand as the first one is delivered.
+        if (isBagDue_ && world.onFoot && !PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(player, FALSE)) isBagDue_ = false, takeNextBag(player);
         greetNeighbours(driver, world, player);
-        if (leg == Leg::None) return;
+        if (leg == Leg::None) {
+            if (leadsTo_ && flatDistance(world.player, *leadsTo_) < kThere) route_.end(), leadsTo_.reset();
+            return;
+        }
         if (leg == Leg::Store) return visitStore(driver, world, player);
         findDoor(driver, world);
         followBag(driver, world);
@@ -49,6 +57,9 @@ public:
     }
 
     void staffSay(Ped player, uint32_t occasion) const { staff_.say(player, occasion); }
+
+    // Without an order: the way to a place, until the driver is there.
+    void leadTo(hotbox::Point place) { route_.begin(vec(place)), leadsTo_ = place; }
 
     void lead(const hotbox::Driver& driver) {
         hotbox::Point target;
@@ -64,7 +75,7 @@ private:
     static constexpr float kCustomerFrom = 70;
     static constexpr float kSeesCounter = 12, kAcrossCounter = 3.4f;
     static constexpr double kSearchSeconds = 8;
-    static constexpr float kLeftBehind = 12;
+    static constexpr float kLeftBehind = 12, kThere = 40;
 
     void begin(Leg leg, const hotbox::Driver& driver) {
         if (marker_) mapMarkerRemove(marker_), marker_ = 0;
@@ -76,6 +87,7 @@ private:
         if (leg == Leg::None) route_.end(), OrderBag::nameAsUsual();
         else OrderBag::nameAfter(driver.offer().who().name);
         leg_ = leg;
+        leadsTo_.reset();
         placed_ = bagRefused_ = bagIsBehind_ = false;
         isGreeted_ = isHeldOut_ = false;
         nextLookAt_ = 0;
@@ -165,6 +177,7 @@ private:
 
     hotbox::Bag lookOnTheWay(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
         const hotbox::Bag where = bag_.look(player);
+        if (isBagDue_) return hotbox::Bag::InHand;
         if (!bag_.isSomewhere()) {
             if (world.onFoot) bagRefused_ = !bag_.stand(inFrontOf(player), hotbox::Bag::OnGround);
             return hotbox::Bag::Unknown;
@@ -197,6 +210,12 @@ private:
         bagRefused_ = !isHeldOut_;
     }
 
+    void takeNextBag(Ped player) {
+        if (!wishes_.bag) return;
+        bagRefused_ = !bag_.stand(inFrontOf(player), hotbox::Bag::OnGround);
+        if (!bagRefused_) bag_.giveToCourier(player);
+    }
+
     static bool isStanding(Ped driver) {
         constexpr float kStanding = 0.8f;
         return ENTITY::GET_ENTITY_SPEED(PED::GET_VEHICLE_PED_IS_USING(driver, FALSE)) < kStanding;
@@ -225,11 +244,12 @@ private:
     }
 
     void meet(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
-        if (!wishes_.customers || !placed_ || !driver.isHandedOver()) return give_.hide();
-        if (flatDistance(world.player, driver.offer().door) < kCustomerFrom) customer_.come(driver.offer(), vec(driver.offer().door));
+        if (!wishes_.customers || !placed_ || !driver.isCustomerHere()) return give_.hide();
+        const bool isLate = driver.meeting().isLate();
+        if (flatDistance(world.player, driver.offer().door) < kCustomerFrom) customer_.come(driver.offer(), vec(driver.offer().door), isLate);
         const bool canGive = world.bag == hotbox::Bag::InHand && world.onFoot && driver.stage() == hotbox::Page::AtCustomer;
         if (give_.offer(customer_.ped(), canGive && customer_.isWithReachOf(player))) bag_.giveToCustomer(customer_.ped()), customer_.thank(player);
-        else customer_.lookOutFor(player, world.seconds);
+        else customer_.lookOutFor(player, vec(driver.offer().door), world.seconds);
     }
 
     void greetNeighbours(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
@@ -241,9 +261,10 @@ private:
 
     Wishes wishes_;
     Route route_;
+    std::optional<hotbox::Point> leadsTo_;
     Leg leg_ = Leg::None;
-    int marker_ = 0;
-    bool placed_ = false, bagRefused_ = false, bagIsBehind_ = false, isGreeted_ = false, isHeldOut_ = false, isForCar_ = false;
+    int marker_ = 0, stopsLeft_ = 0;
+    bool placed_ = false, bagRefused_ = false, bagIsBehind_ = false, isGreeted_ = false, isHeldOut_ = false, isForCar_ = false, isBagDue_ = false;
     double nextLookAt_ = 0, searchEnds_ = 0, asksUntil_ = 0;
     OrderBag bag_;
     Staff staff_;
