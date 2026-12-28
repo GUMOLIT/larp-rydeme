@@ -12,20 +12,22 @@ public:
     Ped ped() const { return ped_; }
     bool hasGreeted() const { return hasGreeted_; }
 
-    // Who is late comes around the house, from a place the player isn't looking at.
-    void come(const hotbox::Offer& offer, Vector3 to, bool isLate) {
+    // Who is late comes around the house, from a place the player isn't looking at, and up to the player.
+    void come(const hotbox::Offer& offer, Vector3 door, Ped player, bool isLate, double seconds) {
         if (isHere() || refused_) return;
-        walks_ = isLate;
-        refused_ = !spawn(offer, isLate ? outOfSight(to) : to);
+        refused_ = !spawn(offer, isLate ? outOfSight(door, offer.facing) : door);
         if (refused_ || !isLate) return;
-        TASK::TASK_GO_STRAIGHT_TO_COORD(ped_, to.x, to.y, to.z, kWalk, 20000, 0, 0, 0.3f, 0, 0);
+        arrivesBy_ = seconds + kPatience;
+        TASK::TASK_GO_TO_ENTITY(ped_, player, -1, kReaches - 0.5f, kWalk);
     }
 
     void lookOutFor(Ped player, Vector3 door, double seconds) {
         if (!isHere()) return;
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(ped_, TRUE);
-        if (walks_ && std::hypot(at.x - door.x, at.y - door.y) > 1) return;
-        walks_ = false;
+        if (arrivesBy_ && !isWithin(player, kReaches)) {
+            if (seconds < arrivesBy_) return;
+            ENTITY::SET_ENTITY_COORDS(ped_, door, FALSE, FALSE, FALSE, TRUE, 0);  // the way was blocked
+        }
+        if (arrivesBy_) arrivesBy_ = 0, TASK::CLEAR_PED_TASKS(ped_, TRUE, FALSE);
         if (!hasGreeted_ && isWithin(player, kGreets)) hasGreeted_ = true, speech::say(ped_, player, speech::kHello);
         if (seconds < nextTurnAt_) return;
         nextTurnAt_ = seconds + 2;
@@ -38,6 +40,7 @@ public:
 
     void leave() {
         refused_ = hasGreeted_ = false;
+        arrivesBy_ = 0;
         if (isHere()) {
             PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped_, FALSE);
             TASK::TASK_WANDER_STANDARD(ped_, 10, 10);
@@ -48,14 +51,16 @@ public:
 
 private:
     static constexpr float kWalk = 1, kGreets = 6, kReaches = 2.2f;
+    static constexpr double kPatience = 20;
 
-    static Vector3 outOfSight(Vector3 door) {
-        constexpr float kAway = 9;
+    // Behind the house if there is a way from there, then beside it, and in front of it last.
+    static Vector3 outOfSight(Vector3 door, float facing) {
+        constexpr float kAway = 9, kTurns[] = {180, 135, 225, 90, 270, 45, 315, 0};
         Vector3 best = door;
-        for (int turn = 0; turn < 8; turn++) {
-            const float angle = static_cast<float>(turn) * 0.785398f;
+        for (const float turn : kTurns) {
+            const float angle = facing + turn * 0.0174533f;
             Vector3 found;
-            const Vector3 look{door.x + kAway * std::cos(angle), door.y + kAway * std::sin(angle), door.z};
+            const Vector3 look{door.x - kAway * std::sin(angle), door.y + kAway * std::cos(angle), door.z};
             if (!PATHFIND::GET_SAFE_COORD_FOR_PED(look, FALSE, reinterpret_cast<Any>(&found), 0)) continue;
             if (std::hypot(found.x - door.x, found.y - door.y) > 16 || std::fabs(found.z - door.z) > 2) continue;
             best = found;
@@ -88,6 +93,6 @@ private:
     }
 
     Ped ped_;
-    bool refused_ = false, hasGreeted_ = false, walks_ = false;
-    double nextTurnAt_ = 0;
+    bool refused_ = false, hasGreeted_ = false;
+    double nextTurnAt_ = 0, arrivesBy_ = 0;
 };

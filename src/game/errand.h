@@ -248,7 +248,7 @@ private:
     void meet(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
         if (!wishes_.customers || !placed_ || !driver.isCustomerHere()) return give_.hide();
         const bool isLate = driver.meeting().isLate();
-        if (flatDistance(world.player, driver.offer().door) < kCustomerFrom) customer_.come(driver.offer(), vec(driver.offer().door), isLate);
+        if (flatDistance(world.player, driver.offer().door) < kCustomerFrom) customer_.come(driver.offer(), vec(driver.offer().door), player, isLate, world.seconds);
         const bool canGive = world.bag == hotbox::Bag::InHand && world.onFoot && driver.stage() == hotbox::Page::AtCustomer;
         if (give_.offer(customer_.ped(), canGive && customer_.isWithReachOf(player))) bag_.giveToCustomer(customer_.ped()), customer_.thank(player);
         else customer_.lookOutFor(player, vec(driver.offer().door), world.seconds);
