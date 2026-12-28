@@ -1,6 +1,7 @@
 // Waits for a photo of the bag, taken with the phone's own camera.
 #pragma once
 #include <cmath>
+#include <utility>
 
 #include "sdk/inc/main.h"
 #include "sdk/inc/natives.h"
@@ -9,21 +10,24 @@ class DoorPhoto {
 public:
     enum class Result { None, Good, NoBag };
 
-    void begin() { photos_ = count(), seenAt_ = -kSaving, waits_ = true; }
+    void begin() { photos_ = count(), waits_ = true, isTaking_ = hasBag_ = false; }
     void end() { waits_ = false; }
 
-    Result step(const Vector3& bag, double now) {
+    // A photo counts once it is saved, a while after the shutter.
+    Result step(const Vector3& bag) {
         if (!waits_) return Result::None;
-        if (isInFrame(bag)) seenAt_ = now;
-        const int before = photos_;
-        photos_ = count();
+        const bool wasTaking = std::exchange(isTaking_, isShutterOpen());
+        if (isTaking_ && !wasTaking) hasBag_ = isInFrame(bag);
+        const int before = std::exchange(photos_, count());
         if (photos_ <= before) return Result::None;
-        return now - seenAt_ < kSaving ? Result::Good : Result::NoBag;
+        return hasBag_ ? Result::Good : Result::NoBag;
     }
 
 private:
-    static constexpr double kSaving = 2.5;  // a photo counts a moment after the shutter
-
+    static bool isShutterOpen() {
+        constexpr int kPending = 1;
+        return GRAPHICS::GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO() == kPending;
+    }
     static int count() { return GRAPHICS::_GET_CURRENT_NUMBER_OF_LOCAL_PHOTOS(); }
     static bool isInFrame(const Vector3& bag) {
         constexpr float kLeft = 0.22f, kRight = 0.78f;
@@ -39,6 +43,5 @@ private:
     }
 
     int photos_ = 0;
-    double seenAt_ = 0;
-    bool waits_ = false;
+    bool waits_ = false, isTaking_ = false, hasBag_ = false;
 };

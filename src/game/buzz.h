@@ -24,6 +24,9 @@ public:
 
     void say(const std::string& words, double now) { desk_.put({words, 6000, false}, now); }
 
+    // An answer to a button of the app: the game shows no notification while the phone is in the hand.
+    static void hint(const std::string& words) { hudSubtitle(words.c_str(), kHintMs); }
+
     void step(double now, bool holdsPhone) {
         ringForOrder(now);
         if (const auto notice = desk_.take(now, holdsPhone)) {
@@ -62,7 +65,7 @@ private:
 
     using Badge = BOOL (*)(uint32_t, BOOL);
     static constexpr const char* kSender = "Hotbox";
-    static constexpr int kObjectiveMs = 9000;
+    static constexpr int kObjectiveMs = 9000, kHintMs = 3500;
 
     hotbox::NoticeDesk desk_;
     Notifications cards_;

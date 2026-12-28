@@ -26,8 +26,6 @@ class Listener {
 public:
     bool tileFocused() const { return tileFocused_; }
     bool open() const { return open_; }
-    // The home screen is up, and one of its tiles has the focus.
-    bool atHome() const { return atHome_; }
     // Another app was opened over ours.
     void leave() { open_ = false; }
 
@@ -35,9 +33,8 @@ public:
         if (m.event == kItemFocused) return focus(m.parameter);
         if (m.event != kItemSelected) return;
         if (m.parameter == kTempExitScreen) {
-            tileFocused_ = open_ = atHome_ = false;
+            tileFocused_ = open_ = false;
         } else if (m.parameter == kLaunchFocusedApp) {
-            atHome_ = false;
             if (!tileFocused_) return;
             tileFocused_ = false;
             open_ = true;
@@ -61,7 +58,6 @@ private:
     void focus(uint32_t item) {
         tileFocused_ = item == kAppId;
         open_ = pressed(item) >= 0;
-        atHome_ = !open_;
     }
     static int pressed(uint32_t parameter) {
         for (int i = 0; i < 3; i++)
@@ -69,7 +65,7 @@ private:
         return parameter == kBackParameter ? static_cast<int>(Press::Back) : -1;
     }
 
-    bool tileFocused_ = false, open_ = false, atHome_ = false;
+    bool tileFocused_ = false, open_ = false;
     uint32_t last_ = 0;
     double lastAt_ = -1;
     std::vector<Press> presses_;

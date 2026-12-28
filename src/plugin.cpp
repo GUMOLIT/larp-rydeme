@@ -125,22 +125,20 @@ private:
         buzz_.badge(phone::kAppId, true);
     }
 
-    // The game's own camera takes the photo, and Hotbox comes back once the player has left it.
+    // The game's own camera takes the photo. Leaving it puts the phone away, and the notice leads back to Hotbox.
     void photograph() {
         if (driver_.stage() != hotbox::Page::AtCustomer) return photo_.end();
-        const DoorPhoto::Result result = photo_.step(errand_.bagAt(driver_), now_);
-        if (result == DoorPhoto::Result::NoBag) buzz_.say("The order isn't in the photo. Take another one.", now_);
+        const DoorPhoto::Result result = photo_.step(errand_.bagAt(driver_));
+        if (result == DoorPhoto::Result::NoBag) Buzz::hint("The order isn't in the photo. Take another one.");
         if (result == DoorPhoto::Result::Good) driver_.press(hotbox::Action::TakePhoto, world_);
-        if (result == DoorPhoto::Result::Good && driver_.photoTaken()) photo_.end(), comesBack_ = true;
-        if (!PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(player_, FALSE)) comesBack_ = false;
-        if (comesBack_ && listener_.atHome() && phone_page::openOurs()) comesBack_ = false;
+        if (result == DoorPhoto::Result::Good && driver_.photoTaken()) photo_.end();
     }
 
     void answer(phone::Press press) {
         if (press == phone::Press::Opened) buzz_.badge(phone::kAppId, false);
         const auto action = screen_.meaning(press, now_);
         if (!action) return;
-        if (*action == hotbox::Action::Directions) errand_.lead(driver_), buzz_.say("The route is on your map.", now_);
+        if (*action == hotbox::Action::Directions) errand_.lead(driver_), Buzz::hint("The route is on your map.");
         if (*action == hotbox::Action::TakePhoto && settings_.camera) return openCamera();
         driver_.press(*action, world_);
     }
@@ -169,17 +167,17 @@ private:
                     hudSubtitle((std::string(driver_.offer().who().name) + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
-            case Event::TooFar: buzz_.say("You're not there yet. Go to the marker.", now_); break;
-            case Event::NotOnFoot: buzz_.say("Get out and walk this part.", now_); break;
-            case Event::StillCooking: buzz_.say("The kitchen is still working on it.", now_); break;
-            case Event::PhotoFirst: buzz_.say("Take a photo of the order first.", now_); break;
+            case Event::TooFar: Buzz::hint("You're not there yet. Go to the marker."); break;
+            case Event::NotOnFoot: Buzz::hint("Get out and walk this part."); break;
+            case Event::StillCooking: Buzz::hint("The kitchen is still working on it."); break;
+            case Event::PhotoFirst: Buzz::hint("Take a photo of the order first."); break;
             case Event::StaffTookName: errand_.staffSay(player_, speech::kSure); break;
             case Event::StaffBringIt: errand_.staffSay(player_, speech::kHereYouGo); break;
-            case Event::AskStaffFirst: buzz_.say("Ask the staff for the order first.", now_); break;
-            case Event::TakeBagFirst: buzz_.say("Take the bag at the restaurant first.", now_); break;
-            case Event::PutBagDownFirst: buzz_.say(std::string("Put the order down ") + hotbox::spotWords(driver_.offer().note().spot) + " first.", now_); break;
-            case Event::HandBagFirst: buzz_.say("Hand the order to the customer first.", now_); break;
-            case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet.", now_); break;
+            case Event::AskStaffFirst: Buzz::hint("Ask the staff for the order first."); break;
+            case Event::TakeBagFirst: Buzz::hint("Take the bag at the restaurant first."); break;
+            case Event::PutBagDownFirst: Buzz::hint(std::string("Put the order down ") + hotbox::spotWords(driver_.offer().note().spot) + " first."); break;
+            case Event::HandBagFirst: Buzz::hint("Hand the order to the customer first."); break;
+            case Event::NothingToPayOut: Buzz::hint("There is nothing to cash out yet."); break;
             case Event::PaidOutToday: buzz_.say("You used Fast Pay today. Try again tomorrow.", now_); break;
             case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. You are offline.", now_); break;
             case Event::NoStoresNear: buzz_.say("No restaurants nearby. Drive towards town.", now_); break;
@@ -217,7 +215,7 @@ private:
     Publisher publisher_;
     Errand errand_;
     DoorPhoto photo_;
-    bool comesBack_ = false, isAnnounced_ = false;
+    bool isAnnounced_ = false;
     Buzz buzz_;
     RecordFile file_;
     Ped player_;
