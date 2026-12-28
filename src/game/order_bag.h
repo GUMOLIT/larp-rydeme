@@ -39,6 +39,17 @@ public:
         return where_;
     }
 
+    // The game calls every such bag a grocery bag. While there is an order it carries the customer's name.
+    static void nameAfter(const std::string& customer) {
+        for (const uint32_t label : kGroceryBag) {
+            const BOOL named = textLabelSet(label, (customer + "'s order").c_str());
+            (void)named;
+        }
+    }
+    static void nameAsUsual() {
+        for (const uint32_t label : kGroceryBag) textLabelClear(label);
+    }
+
     void giveToCourier(Ped courier) { handTo(courier, hotbox::Bag::InHand); }
     void giveToCustomer(Ped customer) { handTo(customer, hotbox::Bag::Given); }
     void giveToStaff(Ped staff) { handTo(staff, hotbox::Bag::Waiting); }
@@ -65,6 +76,7 @@ public:
 private:
     static constexpr const char* kModel = "prop_am_con_bag_player_store_01a";
     static constexpr uint32_t kFromTrunk = 0x15fbf1ce;  // the model of a "Grocery Bag" that a trunk hands out
+    static constexpr uint32_t kGroceryBag[] = {0xB9118460, 0xA44C3C22, 0xB1E8F755, 0xCA62D52B};  // the texts "Grocery Bag"
     static constexpr wchar_t kKept[] = L"LARPHOTBOX_BAG";
     static constexpr Hash kUnderTheArm = 390585735;  // how the game's own grocery bags are carried
     static constexpr Hash kLeftArm = static_cast<Hash>(-914080701);

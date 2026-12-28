@@ -18,11 +18,11 @@ No game file is changed. To remove the app, delete the files that start with `La
 Hotbox is the game's own food delivery company. Open the phone, pick the red tile with the flame and choose **Go online**.
 
 - **Earn by Offer** shows the pay before you accept. **Earn by Time** pays for the time an order takes you, hides the pay and ends when you turn down two orders within an hour of work.
-- Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a new order arrives like a text message and rings with your own ringtone. Take the phone out and it opens at the offer.
+- Drive or wait near restaurants. An offer shows the restaurant, the distance, the items and the pay with tips, and runs out after 45 seconds. You can put the phone away while you wait: a new order arrives like a text message and plays the Hotbox chime. Take the phone out and it opens at the offer.
 - An order leads you like a mission: a marker, a route on the map and a line that says what to do next. Your own waypoint stays where you put it.
-- At the restaurant the bag either waits on the counter or the staff have it: walk up, choose **Ask for Order**, and take it from them when the kitchen is done. Where there is a drive-through you can stay in the car: stop at the window and they hand it to you.
+- At the restaurant the bag either waits on the counter or the staff have it: focus on them, choose **Ask for Order**, and take it from them the same way when the kitchen is done. Where there is a drive-through you can stay in the car: stop at the window and they hand it to you.
 - Carrying is the game's own, as with its grocery bags. Get into a car with the bag, or stow it in a trunk. You can put the bag down anywhere, and the marker leads you back if you forget it.
-- The customer's note says where the order goes: the front door, the back door, the mailbox or a street corner. Some want it left there. Put the bag down, choose **Take photo** and take a picture of it with the phone's camera; the picture stays in your gallery. Others wait for you: walk up and choose **Hand Over**. Then complete the delivery on the phone.
+- The customer's note says where the order goes: the front door, the back door or a street corner. Some want it left there. Put the bag down, choose **Take photo** and take a picture of it with the phone's camera; the picture stays in your gallery. Others wait for you: walk up, focus on them and choose **Hand Over**. Then complete the delivery on the phone.
 - Crashes, falls and water spoil the food. Late or spoiled orders cost stars and get honest reviews.
 - Lunch, dinner and late nights are busy: offers come faster and carry peak pay.
 - Your pay collects in the app. **Go offline** sends it to your bank account for free, **Fast Pay** sends it at once for $1.99, once a day.
@@ -36,6 +36,7 @@ Put a `LarpHotbox.ini` beside the plugin. Every key is optional; these are the d
 ```ini
 [offers]
 wait_between_offers = 1.0   ; 0.5 is twice as many offers
+chime_volume = 0.6          ; 0 is silent. LarpHotbox.wav is the chime: put your own sound in its place
 
 [pay]
 into_bank = 1               ; 0 pays cash. Before the story opens your bank account you get cash either way
