@@ -66,7 +66,7 @@ The steps of a delivery, the ratings and the pay follow a real courier app. This
 
 ## Contributing
 
-Issues and pull requests are welcome.
+Issues and pull requests are welcome at [Garulf/larp-hotbox](https://github.com/Garulf/larp-hotbox).
 
 ## Licenses
 
