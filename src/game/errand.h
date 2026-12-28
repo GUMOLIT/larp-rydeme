@@ -86,7 +86,7 @@ private:
             else bag_.remove();
         }
         if (leg == Leg::None) route_.end(), OrderBag::nameAsUsual();
-        else OrderBag::nameAfter(driver.offer().who().name);
+        else OrderBag::nameAfter(driver.offer().who().name), bag_.lookLike(hotbox::bagOf(driver.offer().shop().name));
         leg_ = leg;
         leadsTo_.reset();
         placed_ = bagRefused_ = bagIsBehind_ = false;

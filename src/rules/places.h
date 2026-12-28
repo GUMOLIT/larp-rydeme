@@ -1,5 +1,8 @@
 #pragma once
 #include <cmath>
+#include <string>
+#include <string_view>
+#include <utility>
 
 namespace hotbox {
 
@@ -20,6 +23,15 @@ inline int houseNumber(Point door) {
 }
 
 enum class Food { Burgers, Barbecue, Chicken, Tacos, Latin, Waffles, Seafood };
+
+// The paper bag of a restaurant. Who has none of their own sends the order in one of Hotbox.
+inline std::string bagOf(std::string_view shop) {
+    constexpr std::pair<std::string_view, const char*> kBags[] = {{"Peewees", "pw"}, {"Marbles", "mb"}, {"Chacey's", "cy"}, {"Pollo Diablo", "pd"}, {"Taco Bomb", "tb"}, {"Hank's Waffles", "hw"}};
+    const char* brand = "hotbox";
+    for (const auto& [name, mark] : kBags)
+        if (shop == name) brand = mark;
+    return std::string("prop_am_food_bag_") + brand + "_01a";
+}
 
 // Someone of the staff at their place, and the way they look at a customer.
 struct Station {

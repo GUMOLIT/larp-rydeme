@@ -9,6 +9,7 @@
 #include "sdk/inc/natives.h"
 #include "../names.h"
 #include "../rules/driver.h"
+#include "bag_skin.h"
 
 class OrderBag {
 public:
@@ -21,21 +22,16 @@ public:
         if (!spawnObject(names::name64(kModel), place, &bag_) || !beCarriable()) return remove(), false;
         remember(bag_);
         where_ = as;
+        skin_.cover(bag_, true);
         return true;
     }
 
+    void lookLike(const std::string& model) { skin_.choose(model); }
+
     hotbox::Bag look(Ped player) {
-        if (where_ == hotbox::Bag::Given) return where_;
-        const Entity held = PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player);
-        if (where_ != hotbox::Bag::Waiting) takeOver(held);
-        if (isThing()) {
-            if (held == bag_) where_ = hotbox::Bag::InHand;
-            else if (where_ != hotbox::Bag::Waiting) where_ = hotbox::Bag::OnGround;
-        } else if (where_ == hotbox::Bag::InHand && findCarBeside(player)) {
-            where_ = hotbox::Bag::InTrunk;
-        } else if (!isSomewhere()) {
-            forget();
-        }
+        find(player);
+        if (!isThing()) skin_.remove();
+        else skin_.cover(bag_, where_ != hotbox::Bag::InHand || !PED::IS_PED_IN_ANY_VEHICLE(player, FALSE, FALSE, FALSE));
         return where_;
     }
 
@@ -57,16 +53,19 @@ public:
     // Leaves the bag in the world without us.
     void letGo() {
         if (isThing()) ENTITY::SET_ENTITY_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&bag_));
+        skin_.letGo();
         forget();
     }
 
     void remove() {
+        skin_.remove();
         if (isThing()) erase(bag_);
         forget();
     }
 
     // A reload of the plugins forgets the bag but leaves it in the world, so the process keeps its handle.
     static void removeForgotten() {
+        BagSkin::removeForgotten();
         wchar_t kept[64] = {};
         Object bag;
         if (GetEnvironmentVariableW(kKept, kept, 64) && swscanf(kept, L"%llu %llu", &bag.a, &bag.b) == 2 && ENTITY::DOES_ENTITY_EXIST(bag)) erase(bag);
@@ -83,6 +82,20 @@ private:
     static constexpr float kArmsReach = 6;
 
     bool isThing() const { return bag_.valid() && ENTITY::DOES_ENTITY_EXIST(bag_); }
+
+    void find(Ped player) {
+        if (where_ == hotbox::Bag::Given) return;
+        const Entity held = PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player);
+        if (where_ != hotbox::Bag::Waiting) takeOver(held);
+        if (isThing()) {
+            if (held == bag_) where_ = hotbox::Bag::InHand;
+            else if (where_ != hotbox::Bag::Waiting) where_ = hotbox::Bag::OnGround;
+        } else if (where_ == hotbox::Bag::InHand && findCarBeside(player)) {
+            where_ = hotbox::Bag::InTrunk;
+        } else if (!isSomewhere()) {
+            forget();
+        }
+    }
 
     void handTo(Ped person, hotbox::Bag as) {
         if (ENTITY::IS_ENTITY_ATTACHED(bag_)) PED::DETACH_CARRIABLE_ENTITY(bag_, FALSE, FALSE);
@@ -131,6 +144,7 @@ private:
         SetEnvironmentVariableW(kKept, (std::to_wstring(bag.a) + L" " + std::to_wstring(bag.b)).c_str());
     }
 
+    BagSkin skin_;
     Object bag_;
     Entity car_;
     hotbox::Bag where_ = hotbox::Bag::Unknown;

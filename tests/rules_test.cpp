@@ -454,6 +454,13 @@ TEST("an order for the door is left there before the photo") {
     CHECK(p.driver.page() == Page::Paid);
 }
 
+TEST("an order comes in the bag of its restaurant, or in one of Hotbox") {
+    CHECK(bagOf("Pollo Diablo") == "prop_am_food_bag_pd_01a" && bagOf("Gator Shack") == "prop_am_food_bag_hotbox_01a");
+    int own = 0;
+    for (const Merchant& merchant : kMerchants) own += bagOf(merchant.name) != "prop_am_food_bag_hotbox_01a";
+    CHECK(own == kMerchantCount - 3);
+}
+
 TEST("nobody comes out for an order to leave at the door") {
     Player p = atTheCounter(Spot::FrontDoor, kLeaveIt);
     p.world.bag = Bag::InHand, p.pass(1), p.goToTarget(), p.pass(1);
