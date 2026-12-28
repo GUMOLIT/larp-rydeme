@@ -123,7 +123,7 @@ inline constexpr const char* kDialog[6][15][kMostTakes] = {
         {"What's taking so long?", "How many more minutes?", "You almost here? It's getting late."},
         {"You're going the wrong way.", "Where are you going? It's the other way."},
         {"Got it. I'm starving.", "Good, it's still hot. Thanks.", "Finally some food. Thanks."},
-        {"That took forever.", "I've been waiting a long time.", "Finally. Is it even warm?"},
+        {"That took forever.", "That was a really long wait.", "Finally. Is it even warm?"},
         {"Seriously? It's all over the bag.", "How am I supposed to eat this?", "The whole order's ruined."},
         {"I couldn't get the door open.", "Who puts it right in front of the door?", "The bag was blocking my door."},
         {"I said at the door.", "Why is it way out there?", "I had to go find my own food."},
