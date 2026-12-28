@@ -435,7 +435,7 @@ private:
                         {driver_.hasFood() ? "Cancel order" : "Unassign", Action::Unassign, kGrey}, back};
             case Page::Messages: {
                 const Button first = driver_.stage() == Page::AtCustomer ? Button{"I'm here", Action::SayHere, kGrey}
-                                     : driver_.stage() == Page::AtStore ? Button{"Still waiting for the kitchen", Action::SayWaiting, kGrey}
+                                     : driver_.stage() == Page::AtStore && !driver_.orderReady() ? Button{"Still waiting for the kitchen", Action::SayWaiting, kGrey}
                                                                          : Button{"On my way", Action::SayOnMyWay, kGrey};
                 return {first, {"Which entrance?", Action::AskWhichDoor, kGrey}, {"Call", Action::CallCustomer, kGrey}, back};
             }
