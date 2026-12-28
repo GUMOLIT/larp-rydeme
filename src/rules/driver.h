@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -14,14 +15,14 @@ enum class Page {
 };
 
 enum class Action {
-    GoOnline, ByOffer, ByTime, OpenEarnings, OpenRatings, Accept, Decline, KeepOffer, ReallyDecline, Directions, ArrivedAtStore,
+    GoOnline, ByOffer, ByTime, OpenEarnings, OpenRatings, Accept, Decline, KeepOffer, ReallyDecline, Directions, ArrivedAtStore, AskStaff,
     ConfirmPickup, ArrivedAtCustomer, TakePhoto, CompleteDelivery, Unassign, KeepOrder, ReallyUnassign, KeepDriving, Pause,
     Resume, GoOffline, FastPay, CloseSummary, Back,
 };
 
 enum class Event {
-    WentOnline, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, PickedUp, ReachedDoor, PhotoTaken,
-    Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, TakeBagFirst, PutBagDownFirst, HandBagFirst,
+    WentOnline, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, StaffTookName, StaffBringIt, PickedUp, ReachedDoor, PhotoTaken,
+    Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, TakeBagFirst, AskStaffFirst, PutBagDownFirst, HandBagFirst,
     NothingToPayOut, PaidOutToday, RemovedFromByTime,
     WentOffline, NoStoresNear,
 };
@@ -58,6 +59,7 @@ public:
     static constexpr float kStoreReach = 45, kDoorReach = 30;
     static constexpr float kMarkerReach = 9;  // who stands on the marker has arrived
     static constexpr int kFastPayFee = 199;
+    static constexpr double kPaidHour = 1200;  // seconds of play that Earn by Time pays as an hour
 
     explicit Driver(uint64_t seed) : random_(seed) {}
 
@@ -77,7 +79,11 @@ public:
     const Shift& shift() const { return shift_; }
     const Receipt& receipt() const { return receipt_; }
     bool orderReady() const { return ready_; }
+    // The driver may have the bag: it is ready, and the staff know who it is for.
+    bool isHandedOut() const { return ready_ && (asked_ || !offer_.askStaff); }
+    bool mustAsk() const { return stage_ == Page::AtStore && offer_.askStaff && !asked_; }
     bool photoTaken() const { return photo_; }
+    bool isHandedOver() const { return offer_.note().inPerson; }
     double condition() const { return condition_; }
     int64_t deposited() const { return deposited_; }
 
@@ -105,7 +111,7 @@ public:
         record.startOfDay(world.day);
         if (stage_ == Page::Looking && world.seconds >= nextOfferAt_) receiveOffer(world);
         else if (stage_ == Page::Offer && world.seconds >= offerEnds_) refuse(world, Event::OfferExpired);
-        else if (stage_ == Page::AtStore && !ready_ && world.seconds >= readyAt_) ready_ = true, tell(Event::OrderReady);
+        else if (stage_ == Page::AtStore && !ready_ && world.seconds >= readyAt_) finishCooking();
         else if (stage_ == Page::AtStore && ready_ && world.bag == Bag::InHand) pickUp(world);
         else if (stage_ == Page::ToStore && flatDistance(world.player, offer_.store) < kMarkerReach) arriveAtStore(world);
         else if (stage_ == Page::ToCustomer && flatDistance(world.player, offer_.door) < kMarkerReach) arriveAtDoor(world);
@@ -120,7 +126,7 @@ public:
             case Action::ByTime: start(Mode::ByTime, world); break;
             case Action::OpenEarnings: overlay(Page::Earnings, stage_ == Page::Home || stage_ == Page::Looking || stage_ == Page::Paused); break;
             case Action::OpenRatings: overlay(Page::Ratings, stage_ == Page::Home || stage_ == Page::Looking || stage_ == Page::Paused); break;
-            case Action::Accept: accept(); break;
+            case Action::Accept: accept(world); break;
             case Action::Decline: overlay(Page::ConfirmDecline, stage_ == Page::Offer); break;
             case Action::ReallyDecline:
                 if (stage_ == Page::Offer) refuse(world, Event::OfferDeclined);
@@ -131,9 +137,12 @@ public:
             case Action::KeepOrder:
             case Action::Back: back(); break;
             case Action::ArrivedAtStore: arriveAtStore(world); break;
+            case Action::AskStaff: askStaff(); break;
             case Action::ConfirmPickup: pickUp(world); break;
             case Action::ArrivedAtCustomer: arriveAtDoor(world); break;
-            case Action::TakePhoto: takePhoto(world); break;
+            case Action::TakePhoto:
+                if (mayPhotograph(world)) photo_ = true, tell(Event::PhotoTaken);
+                break;
             case Action::CompleteDelivery: deliver(world); break;
             case Action::KeepDriving:
                 if (stage_ == Page::Paid) look(world);
@@ -151,6 +160,15 @@ public:
                 break;
             case Action::Directions: break;  // the map's work
         }
+    }
+
+    // Says what is wrong when it is FALSE.
+    bool mayPhotograph(const World& world) {
+        if (stage_ != Page::AtCustomer || isHandedOver() || photo_) return false;
+        if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar), false;
+        if (!world.onFoot) return tell(Event::NotOnFoot), false;
+        if (world.bag != Bag::Unknown && world.bag != Bag::AtDoor) return tell(Event::PutBagDownFirst), false;
+        return true;
     }
 
     // Whether Back stays in the app. FALSE: it leaves it, and a shift goes on in the background.
@@ -179,7 +197,7 @@ private:
         mode_ = mode;
         shift_ = {};
         shift_.startedAt = world.seconds;
-        declines_ = 0;
+        declinedAt_.reset();
         warnedNoStores_ = false;
         tell(Event::WentOnline);
         look(world);
@@ -206,13 +224,14 @@ private:
         tell(Event::OfferArrived);
     }
 
-    void accept() {
+    void accept(const World& world) {
         if (stage_ != Page::Offer) return;
+        acceptedAt_ = world.seconds;
         overlay_ = kNoOverlay;
         record.accepted.add(1);
         shift_.accepted++;
         stage_ = Page::ToStore;
-        ready_ = photo_ = false;
+        ready_ = asked_ = photo_ = false;
         condition_ = 1;
         tell(Event::OfferAccepted);
     }
@@ -224,9 +243,11 @@ private:
         countDecline(world);
     }
 
-    // Earn by Time allows one refusal; the second one ends the mode, and with it the shift.
+    // Earn by Time allows one refusal an hour; the second one ends the mode, and with it the shift.
     void countDecline(const World& world) {
-        if (mode_ == Mode::ByTime && ++declines_ >= 2) {
+        const bool isSecond = declinedAt_ && world.seconds - *declinedAt_ < kPaidHour;
+        declinedAt_ = world.seconds;
+        if (mode_ == Mode::ByTime && isSecond) {
             tell(Event::RemovedFromByTime);
             finish();
         } else {
@@ -242,11 +263,23 @@ private:
         readyAt_ = world.seconds + (waiting ? random_.between(6.0, 24.0) : 1.5);
     }
 
+    void finishCooking() {
+        ready_ = true;
+        tell(Event::OrderReady);
+        if (asked_) tell(Event::StaffBringIt);
+    }
+
+    void askStaff() {
+        if (!mustAsk()) return;
+        asked_ = true;
+        tell(ready_ ? Event::StaffBringIt : Event::StaffTookName);
+    }
+
     void pickUp(const World& world) {
         if (stage_ != Page::AtStore) return;
-        if (!world.onFoot) return tell(Event::NotOnFoot);
         if (!ready_) return tell(Event::StillCooking);
-        if (world.bag == Bag::Waiting) return tell(Event::TakeBagFirst);
+        if (world.bag == Bag::Waiting) return tell(mustAsk() ? Event::AskStaffFirst : Event::TakeBagFirst);
+        if (!world.onFoot && world.bag != Bag::InHand) return tell(Event::NotOnFoot);  // at a drive-through window it is in their hand
         stage_ = Page::ToCustomer;
         tell(Event::PickedUp);
     }
@@ -258,22 +291,13 @@ private:
         tell(Event::ReachedDoor);
     }
 
-    void takePhoto(const World& world) {
-        if (stage_ != Page::AtCustomer || inPerson(offer_.note().handoff) || photo_) return;
-        if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
-        if (!world.onFoot) return tell(Event::NotOnFoot);
-        if (world.bag != Bag::Unknown && world.bag != Bag::AtDoor) return tell(Event::PutBagDownFirst);
-        photo_ = true;
-        tell(Event::PhotoTaken);
-    }
-
     void deliver(const World& world) {
         if (stage_ != Page::AtCustomer) return;
         if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
         if (!world.onFoot) return tell(Event::NotOnFoot);
-        if (!inPerson(offer_.note().handoff) && !photo_) return tell(Event::PhotoFirst);
-        if (inPerson(offer_.note().handoff) && world.bag != Bag::Unknown && world.bag != Bag::Given) return tell(Event::HandBagFirst);
-        receipt_ = {offer_.basePay, offer_.peakPay, offer_.tip, 5, world.seconds <= dueAt_, {}};
+        if (!isHandedOver() && !photo_) return tell(Event::PhotoFirst);
+        if (isHandedOver() && world.bag != Bag::Unknown && world.bag != Bag::Given) return tell(Event::HandBagFirst);
+        receipt_ = {mode_ == Mode::ByTime ? payForTime(world) : offer_.basePay, offer_.peakPay, offer_.tip, 5, world.seconds <= dueAt_, {}};
         receipt_.stars = starsFor(world.seconds - dueAt_);
         receipt_.review = kReviews[receipt_.stars - 1][random_.below(3)];
         record.completed.add(1);
@@ -286,6 +310,12 @@ private:
         stage_ = Page::Paid;
         overlay_ = kNoOverlay;
         tell(Event::Delivered);
+    }
+
+    // From accepting to handing over, and at most twice the estimate: a nap on the way is not work.
+    int payForTime(const World& world) const {
+        const int minutes = static_cast<int>(std::lround((world.seconds - acceptedAt_) * 60 / kPaidHour));
+        return timePay(std::clamp(minutes, 1, offer_.minutes * 2));
     }
 
     int starsFor(double secondsLate) {
@@ -340,10 +370,10 @@ private:
     Shift shift_;
     Receipt receipt_;
     std::vector<Event> events_;
-    double nextOfferAt_ = 0, offerEnds_ = 0, readyAt_ = 0, dueAt_ = 0, condition_ = 1;
+    double nextOfferAt_ = 0, offerEnds_ = 0, readyAt_ = 0, dueAt_ = 0, acceptedAt_ = 0, condition_ = 1;
     int64_t deposited_ = 0;
-    int declines_ = 0;
-    bool ready_ = false, photo_ = false, warnedNoStores_ = false;
+    std::optional<double> declinedAt_;
+    bool ready_ = false, asked_ = false, photo_ = false, warnedNoStores_ = false;
 };
 
 }  // namespace hotbox

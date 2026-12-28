@@ -159,10 +159,10 @@ private:
         text(Text::StoreName) = o.shop().name;
         text(Text::StorePlace) = around_.storeStreet.empty() ? "See the map" : around_.storeStreet;
         text(Text::DoorPlace) = around_.doorStreet.empty() ? "See the map" : o.onCorner() ? around_.doorStreet : std::to_string(o.houseNumber) + " " + around_.doorStreet;
-        text(Text::StoreTip) = "The bag waits on the table outside. Keep it upright on the way: bumps cost you stars.";
+        text(Text::StoreTip) = storeTip();
         text(Text::Handoff) = handoffWords();
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
-        text(Text::PhotoHint) = driver_.photoTaken() ? "" : "Show where you left it";
+        text(Text::PhotoHint) = driver_.photoTaken() ? "Photo sent to the customer" : "Show the bag where you left it";
 
         const double left = driver_.secondsUntilLate(world_);
         text(Text::Deadline) = (left >= 0 ? "Deliver by " : "Late, due ") + clock(around_.dueMinute);
@@ -184,8 +184,7 @@ private:
         }
         view_.on(Switch::Ready) = driver_.orderReady();
         text(Text::Kitchen) = driver_.orderReady() ? "Ready, bag is sealed" : "Still being prepared";
-        view_.on(Switch::NeedsPhoto) = atDoor();
-        view_.on(Switch::PhotoTaken) = driver_.photoTaken();
+        view_.on(Switch::NeedsPhoto) = isLeft();
     }
 
     void money() {
@@ -232,8 +231,17 @@ private:
         view_.on(Switch::Shaken) = driver_.condition() < 0.8;
     }
 
-    bool atDoor() const { return !inPerson(driver_.offer().note().handoff); }
-    std::string handoffWords() const { return atDoor() ? "Leave it at the door" : driver_.offer().onCorner() ? "Meet them on the corner" : "Hand it to the customer"; }
+    bool isLeft() const { return !driver_.isHandedOver(); }
+    std::string handoffWords() const {
+        const Spot spot = driver_.offer().note().spot;
+        if (isLeft()) return std::string("Leave it ") + spotWords(spot);
+        return spot == Spot::FrontDoor ? "Hand it to the customer" : std::string("Meet them ") + spotWords(spot);
+    }
+    std::string storeTip() const {
+        const Offer& o = driver_.offer();
+        const std::string who = o.who().name, window = o.shop().hasWindow() ? " Or stop at the drive-through window." : "";
+        return (o.askStaff ? "Ask the staff for " + who + "'s order." : "It waits on the counter, marked " + who) + window;
+    }
     bool there(float reach) const {
         Point target;
         return driver_.target(target) && flatDistance(world_.player, target) <= reach;
@@ -257,7 +265,7 @@ private:
                 if (there(Driver::kDoorReach)) return {{"Arrived at customer", Action::ArrivedAtCustomer, kRed}, unassign};
                 return {{"Directions", Action::Directions, kRed}, unassign};
             case Page::AtCustomer:
-                if (atDoor() && !driver_.photoTaken()) return {{"Take photo", Action::TakePhoto, kRed}, unassign};
+                if (isLeft() && !driver_.photoTaken()) return {{"Take photo", Action::TakePhoto, kRed}, unassign};
                 return {{"Complete delivery", Action::CompleteDelivery, kRed}, unassign};
             case Page::ConfirmUnassign: return {{"Unassign order", Action::ReallyUnassign, kRed}, {"Keep order", Action::KeepOrder, kGrey}};
             case Page::Paid: return {{"Keep driving", Action::KeepDriving, kRed}, {"Go offline", Action::GoOffline, kGrey}};

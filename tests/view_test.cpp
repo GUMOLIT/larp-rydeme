@@ -50,11 +50,11 @@ TEST("every page has the buttons its layout has room for") {
         CHECK(w.press(Action::Unassign)), fits();
         CHECK(w.press(Action::KeepOrder));
         w.driver.target(w.world.player);
-        CHECK(w.press(Action::ArrivedAtStore)), fits(), w.pass(60);
+        CHECK(w.press(Action::ArrivedAtStore)), fits(), w.pass(60), w.driver.press(Action::AskStaff, w.world);
         CHECK(w.press(Action::ConfirmPickup)), fits();
         w.driver.target(w.world.player);
         CHECK(w.press(Action::ArrivedAtCustomer)), fits(), w.press(Action::TakePhoto), fits();
-        CHECK(!w.driver.photoTaken() || look(w.driver, w.world).text(pages::Text::PhotoHint).empty());
+        CHECK(look(w.driver, w.world).text(pages::Text::PhotoHint) == (w.driver.photoTaken() ? "Photo sent to the customer" : "Show the bag where you left it"));
         CHECK(w.press(Action::CompleteDelivery)), fits();
         CHECK(w.press(Action::GoOffline)), fits();
         CHECK(w.press(Action::CloseSummary));

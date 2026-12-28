@@ -38,11 +38,27 @@ inline File recognise(const uint8_t* bytes, size_t size) {
 
 // Both edits return null, or why the file was left as it was.
 
+// The camera's link from the home screen, for a page one step further in.
+inline Tokens stepBack(Tokens link) {
+    Tokens up;
+    layout::word(up, "Item", "^");
+    for (size_t i = 0; i < link.size(); i++)
+        if (layout::isElement(link[i], "pathElements")) return layout::insert(link, i + 1, up), link;
+    return {};
+}
+
+inline bool addLink(Tokens& state, const Tokens& link) {
+    const size_t map = layout::child(state, 0, "LinkMap");
+    if (!map || link.empty()) return false;
+    layout::insert(state, map + 1, link);
+    return true;
+}
+
 // A resource, a link from the home screen and a state for the app's flow, each a copy of the weather app's.
 inline const char* editLauncher(Tokens& t) {
     for (const layout::Token& token : t)
         if (token.type == layout::kData && !std::strcmp(token.value.c_str(), kFlowName)) return "another mod uses the sandbox app already";
-    size_t resource = 0, link = 0, state = 0;
+    size_t resource = 0, link = 0, state = 0, camera = 0;
     int resources = 0, links = 0, states = 0;
     for (size_t i = 0; i < t.size(); i++) {
         if (!layout::isElement(t[i], "Item")) continue;
@@ -53,16 +69,17 @@ inline const char* editLauncher(Tokens& t) {
             const size_t map = layout::child(t, i, "LinkMap");
             for (size_t k = map ? map + 1 : t.size(); k < t.size() && t[k].type != layout::kClose; k = layout::past(t, k))
                 if (t[k + 1].type == layout::kString && t[k + 1].value == "to_app_weather") link = k, links++;
+                else if (t[k + 1].type == layout::kString && t[k + 1].value == "to_app_camera") camera = k;
         }
     }
-    if (resources != 1 || links != 1 || states != 1) return "the weather app is not in it as expected";
+    if (resources != 1 || links != 1 || states != 1 || !camera) return "the weather and camera apps are not in it as expected";
 
     Tokens ourResource = layout::copy(t, resource), ourLink = layout::copy(t, link), ourState = layout::copy(t, state);
     const bool renamed = layout::replaceWords(ourResource, kModel, kFlowName) == 1 &&
                          layout::replaceWords(ourLink, "to_app_weather", "to_app_hotbox") == 1 &&
                          layout::replaceWords(ourLink, "app_weather", "app_hotbox") == 1 &&
                          layout::replaceWords(ourState, kModel, kFlowName) == 1 && layout::replaceWords(ourState, "app_weather", "app_hotbox") == 1;
-    if (!renamed) return "the weather app's entries are not as expected";
+    if (!renamed || !addLink(ourState, stepBack(layout::copy(t, camera)))) return "the weather app's entries are not as expected";
 
     std::vector<std::pair<size_t, const Tokens*>> pieces{{resource, &ourResource}, {link, &ourLink}, {state, &ourState}};
     std::sort(pieces.begin(), pieces.end(), [](const auto& a, const auto& b) { return a.first > b.first; });

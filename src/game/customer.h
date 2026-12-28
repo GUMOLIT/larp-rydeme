@@ -4,6 +4,7 @@
 #include "sdk/inc/natives.h"
 #include "../names.h"
 #include "../rules/offer.h"
+#include "speech.h"
 
 class CustomerPed {
 public:
@@ -15,20 +16,20 @@ public:
         refused_ = !spawn(offer, to);
     }
 
-    void faceSometimes(Ped player, double seconds) {
-        if (!isHere() || seconds < nextTurnAt_) return;
+    void lookOutFor(Ped player, double seconds) {
+        if (!isHere()) return;
+        if (!hasGreeted_ && isWithin(player, kGreets)) hasGreeted_ = true, speech::say(ped_, player, speech::kHello);
+        if (seconds < nextTurnAt_) return;
         nextTurnAt_ = seconds + 2;
         TASK::TASK_TURN_PED_TO_FACE_ENTITY(ped_, player, 2000, 0, 0, 0);
     }
 
-    bool isWithReachOf(Ped player) const {
-        if (!isHere() || ENTITY::IS_ENTITY_DEAD(ped_)) return false;
-        const Vector3 a = ENTITY::GET_ENTITY_COORDS(ped_, TRUE), b = ENTITY::GET_ENTITY_COORDS(player, TRUE);
-        return std::hypot(a.x - b.x, a.y - b.y) < 2.2f && std::fabs(a.z - b.z) < 1.5f;
-    }
+    bool isWithReachOf(Ped player) const { return isWithin(player, kReaches); }
+
+    void thank(Ped player) const { speech::say(ped_, player, speech::kThanks); }
 
     void leave() {
-        refused_ = false;
+        refused_ = hasGreeted_ = false;
         if (isHere()) {
             PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(ped_, FALSE);
             TASK::TASK_WANDER_STANDARD(ped_, 10, 10);
@@ -38,6 +39,14 @@ public:
     }
 
 private:
+    static constexpr float kGreets = 6, kReaches = 2.2f;
+
+    bool isWithin(Ped player, float metres) const {
+        if (!isHere() || ENTITY::IS_ENTITY_DEAD(ped_)) return false;
+        const Vector3 a = ENTITY::GET_ENTITY_COORDS(ped_, TRUE), b = ENTITY::GET_ENTITY_COORDS(player, TRUE);
+        return std::hypot(a.x - b.x, a.y - b.y) < metres && std::fabs(a.z - b.z) < 1.5f;
+    }
+
     bool spawn(const hotbox::Offer& offer, Vector3 to) {
         constexpr const char* kWomen[] = {"a_f_x_aa_genpoppoorrural_mixed_mixed_low_00", "a_f_x_aa_activewear_casual_mixed_mid_00",
                                           "a_f_x_aa_urbanredneck_mixed_mixed_mid_00", "a_f_x_aa_trailerpark_mixed_mixed_low_00",
@@ -56,6 +65,6 @@ private:
     }
 
     Ped ped_;
-    bool refused_ = false;
+    bool refused_ = false, hasGreeted_ = false;
     double nextTurnAt_ = 0;
 };

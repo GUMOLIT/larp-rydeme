@@ -63,7 +63,7 @@ WORDS = {
     "kitchen": "Still being prepared",
     "handoff": "Meet them on the corner",
     "note": "Bring it to the corner. I don't tell apps where I live.",
-    "photo_hint": "Show where you left it",
+    "photo_hint": "Show the bag where you left it",
     "paid_total": "$14.50",
     "paid_time": "Delivered 2 min early",
     "paid_base": "$4.50",

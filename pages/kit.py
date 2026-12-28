@@ -131,10 +131,11 @@ def stroke(color, thickness):
     )
 
 
-def picture(x, y, size, texture):
+def picture(x, y, size, texture, when=None):
     return node(
         "Item",
         layout(x, y, size, size),
+        when and links(shown_if(when)),
         node("SpecializedLayoutParams", node("Stretch", text="FILL"), type="rage__fwuiStretchParams"),
         _name("IMG"),
         node("TiledTextureId", text=texture),

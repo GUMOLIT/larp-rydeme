@@ -5,6 +5,7 @@
 
 #include "build/icon_data.h"
 #include "game/buzz.h"
+#include "game/door_photo.h"
 #include "game/errand.h"
 #include "game/layout_hook.h"
 #include "game/phone_watch.h"
@@ -21,6 +22,7 @@ bool g_hooked = false;
 
 struct Settings {
     float wait = configGetFloat("offers", "wait_between_offers", 1);
+    bool camera = configGetBool("world", "camera", TRUE) != FALSE;
     bool payIntoBank = configGetBool("pay", "into_bank", TRUE);
     Errand::Wishes errand{configGetBool("world", "guide", TRUE) != FALSE, configGetBool("world", "bag", TRUE) != FALSE,
                           configGetBool("world", "customers", TRUE) != FALSE};
@@ -54,7 +56,9 @@ public:
         errand_.follow(driver_, world_, player_);
         if (driver_.hasFood()) driver_.shake(jolts_.feel(ride()));
         else jolts_.forget();
+        photograph();
         for (const hotbox::Event event : driver_.takeEvents()) tell(event);
+        announceOffer();
         buzz_.step(now_, PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(player_, FALSE));
         if (settings_.errand.guide) buzz_.objective(hotbox::objective(driver_, world_));
         publisher_.tileFocused(listener_.tileFocused());
@@ -113,23 +117,45 @@ private:
         return {now_, ENTITY::GET_ENTITY_SPEED(player_), !world_.onFoot, PED::IS_PED_RAGDOLL(player_) != FALSE, ENTITY::IS_ENTITY_IN_WATER(player_) != FALSE};
     }
 
+    // An offer rings as soon as the player isn't looking at it.
+    void announceOffer() {
+        if (driver_.stage() != hotbox::Page::Offer || isAnnounced_ || listener_.open()) return;
+        isAnnounced_ = true;
+        buzz_.order("New order from " + std::string(driver_.offer().shop().name) + ". Open Hotbox to accept it.", now_);
+        buzz_.badge(phone::kAppId, true);
+    }
+
+    // The game's own camera takes the photo, and Hotbox comes back once the player has left it.
+    void photograph() {
+        if (driver_.stage() != hotbox::Page::AtCustomer) return photo_.end();
+        const DoorPhoto::Result result = photo_.step(errand_.bagAt(driver_), now_);
+        if (result == DoorPhoto::Result::NoBag) buzz_.say("The order isn't in the photo. Take another one.", now_);
+        if (result == DoorPhoto::Result::Good) driver_.press(hotbox::Action::TakePhoto, world_);
+        if (result == DoorPhoto::Result::Good && driver_.photoTaken()) photo_.end(), comesBack_ = true;
+        if (!PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(player_, FALSE)) comesBack_ = false;
+        if (comesBack_ && listener_.atHome() && phone_page::openOurs()) comesBack_ = false;
+    }
+
     void answer(phone::Press press) {
         if (press == phone::Press::Opened) buzz_.badge(phone::kAppId, false);
         const auto action = screen_.meaning(press, now_);
         if (!action) return;
         if (*action == hotbox::Action::Directions) errand_.lead(driver_), buzz_.say("The route is on your map.", now_);
+        if (*action == hotbox::Action::TakePhoto && settings_.camera) return openCamera();
         driver_.press(*action, world_);
+    }
+
+    void openCamera() {
+        if (!driver_.mayPhotograph(world_) || !phone_page::openCamera()) return;
+        photo_.begin();
+        listener_.leave();
     }
 
     void tell(hotbox::Event event) {
         using hotbox::Event;
         const bool looking = listener_.open();
         switch (event) {
-            case Event::OfferArrived:
-                if (looking) break;
-                buzz_.order("New order from " + std::string(driver_.offer().shop().name) + ". Open Hotbox to accept it.", now_);
-                buzz_.badge(phone::kAppId, true);
-                break;
+            case Event::OfferArrived: isAnnounced_ = false; break;
             case Event::OfferExpired:
                 buzz_.clear();
                 if (!looking) buzz_.say("You missed an order.", now_);
@@ -139,7 +165,7 @@ private:
                 if (!looking) buzz_.say("The order is ready for pickup.", now_);
                 break;
             case Event::Delivered:
-                if (hotbox::inPerson(driver_.offer().note().handoff))
+                if (driver_.isHandedOver())
                     hudSubtitle((std::string(driver_.offer().who().name) + ": " + thanks(driver_.receipt().stars)).c_str(), 3500);
                 break;
             case Event::Deposited: payOut(); break;
@@ -147,17 +173,22 @@ private:
             case Event::NotOnFoot: buzz_.say("Get out and walk this part.", now_); break;
             case Event::StillCooking: buzz_.say("The kitchen is still working on it.", now_); break;
             case Event::PhotoFirst: buzz_.say("Take a photo of the order first.", now_); break;
-            case Event::TakeBagFirst: buzz_.say("Pick up the bag from the table first.", now_); break;
-            case Event::PutBagDownFirst: buzz_.say("Put the order down at the front door first.", now_); break;
+            case Event::StaffTookName: errand_.staffSay(player_, speech::kSure); break;
+            case Event::StaffBringIt: errand_.staffSay(player_, speech::kHereYouGo); break;
+            case Event::AskStaffFirst: buzz_.say("Ask the staff for the order first.", now_); break;
+            case Event::TakeBagFirst: buzz_.say("Take the bag at the restaurant first.", now_); break;
+            case Event::PutBagDownFirst: buzz_.say(std::string("Put the order down ") + hotbox::spotWords(driver_.offer().note().spot) + " first.", now_); break;
             case Event::HandBagFirst: buzz_.say("Hand the order to the customer first.", now_); break;
             case Event::NothingToPayOut: buzz_.say("There is nothing to cash out yet.", now_); break;
             case Event::PaidOutToday: buzz_.say("You used Fast Pay today. Try again tomorrow.", now_); break;
             case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. You are offline.", now_); break;
             case Event::NoStoresNear: buzz_.say("No restaurants nearby. Drive towards town.", now_); break;
+            case Event::PhotoTaken:
+                if (!looking) buzz_.say("Photo sent. Complete the delivery in Hotbox.", now_);
+                break;
             case Event::WentOnline:
             case Event::OfferDeclined:
             case Event::PickedUp:
-            case Event::PhotoTaken:
             case Event::ReachedDoor:
             case Event::Unassigned:
             case Event::WentOffline: break;
@@ -185,6 +216,8 @@ private:
     phone::Listener listener_;
     Publisher publisher_;
     Errand errand_;
+    DoorPhoto photo_;
+    bool comesBack_ = false, isAnnounced_ = false;
     Buzz buzz_;
     RecordFile file_;
     Ped player_;

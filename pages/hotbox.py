@@ -213,12 +213,8 @@ def at_customer():
         rect(MARGIN, 460, INNER, 190, PAPER, 20),
         text(MARGIN + 28, 480, INNER - 56, slot="note", size=44, lines=3),
         rect(MARGIN, 700, INNER, 420, PAPER, 20, when="needs_photo"),
-        text(MARGIN, 880, INNER, slot="photo_hint", size=44, color=SOFT, align="CENTER", when="needs_photo"),
-        rect(232, 760, 400, 300, WATER, 12, when="photo_taken"),
-        rect(232, 980, 400, 80, LINE, when="photo_taken"),
-        rect(382, 780, 100, 200, DARK_RED, 6, when="photo_taken"),
-        rect(400, 920, 64, 76, "COLOR_APP_FITNESS_AMBER", 6, when="photo_taken"),
-        text(MARGIN, 1066, INNER, "Photo saved", size=36, color=SOFT, align="CENTER", when="photo_taken"),
+        picture(342, 740, 180, "APP_ICON_CAMERA", when="needs_photo"),
+        text(MARGIN + 28, 960, INNER - 56, slot="photo_hint", size=44, color=SOFT, align="CENTER", lines=2, when="needs_photo"),
     ]
 
 

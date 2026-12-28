@@ -25,46 +25,59 @@ struct Menu {
 };
 inline constexpr Menu kMenus[] = {
     {Food::Burgers, {"Double cheeseburger", "Bacon burger", "Large fries", "Onion rings", "Vanilla shake", "Kids meal, no toy", "Large cola, light ice"}},
+    {Food::Barbecue, {"Prairie sandwich box meal", "Brisket sandwich", "Rodeo burger", "Curly fries", "Corn on the cob", "Pecan pie", "Large root beer"}},
     {Food::Chicken, {"10 pc. bucket", "Spicy chicken sandwich", "Mashed potatoes", "Coleslaw", "Buttermilk biscuit", "Hot wings", "Sweet tea"}},
+    {Food::Tacos, {"Da Bomb burrito", "Three hard tacos", "Loaded nachos", "Quesadilla", "Cinnamon twists", "Extra fire sauce, all of it", "Blue slush"}},
     {Food::Latin, {"Ropa vieja", "Vaca frita", "Yuca fries", "Empanadas, three", "Sweet plantains", "Arroz con pollo", "Guava pastry"}},
     {Food::Waffles, {"Pecan waffle", "Hash browns", "Two eggs, scrambled", "Side of bacon", "Waffle, burnt on purpose", "Orange juice", "Black coffee"}},
-    {Food::Deli, {"Cuban sandwich", "Turkey club", "Pastrami on rye", "Potato salad", "Dill pickle", "Black and white cookie", "Cafecito"}},
     {Food::Seafood, {"Conch fritters", "Grouper sandwich", "Peel and eat shrimp", "Crab legs", "Gator bites", "Key lime pie", "Hush puppies"}},
-    {Food::Ramen, {"Tonkotsu ramen", "Spicy tuna roll", "Edamame", "Pork gyoza", "Miso soup", "Dragon roll", "Green tea"}},
-    {Food::Diner, {"All day breakfast", "Patty melt", "Chicken noodle soup", "Grilled cheese", "Slice of cherry pie", "Chocolate shake", "Side of gravy"}},
-    {Food::Pizza, {"Pepperoni slice", "Cheese slice, folded", "Garlic knots", "Hawaiian slice, no shame", "Meatball sub", "Side of ranch", "Large cola, light ice"}},
-    {Food::Cakes, {"Red velvet cupcake", "Birthday cake, wrong name", "Key lime cupcake", "Box of macarons", "Carrot cake", "Cake pops", "Iced latte"}},
 };
 inline const Menu& menuOf(Food food) { return kMenus[static_cast<int>(food)]; }
 
-enum class Handoff { LeaveAtDoor, HandItToMe, MeetOutside };
-inline bool inPerson(Handoff handoff) { return handoff != Handoff::LeaveAtDoor; }
+enum class Spot { FrontDoor, BackDoor, Mailbox, Corner };
+inline constexpr Spot kSpots[] = {Spot::FrontDoor, Spot::BackDoor, Spot::Mailbox, Spot::Corner};
+inline const char* spotWords(Spot spot) {
+    switch (spot) {
+        case Spot::BackDoor: return "at the back door";
+        case Spot::Mailbox: return "by the mailbox";
+        case Spot::Corner: return "on the corner";
+        default: return "at the front door";
+    }
+}
 
 struct Instruction {
-    Handoff handoff;
+    Spot spot;
+    bool inPerson;  // otherwise the order is left there
     const char* text;
 };
+inline constexpr bool kLeaveIt = false, kInPerson = true;
 inline constexpr Instruction kInstructions[] = {
-    {Handoff::LeaveAtDoor, "Leave it at my door. Baby asleep, do NOT knock."},
-    {Handoff::LeaveAtDoor, "Leave at my door. The gator in the yard is mine."},
-    {Handoff::LeaveAtDoor, "Leave it on the step. The HOA is watching."},
-    {Handoff::LeaveAtDoor, "Put it by the door and text me. I'm live streaming."},
-    {Handoff::LeaveAtDoor, "Leave at my door. If my ex answers, wrong house."},
-    {Handoff::LeaveAtDoor, "Please leave it at my door. Thank you, hon!"},
-    {Handoff::LeaveAtDoor, "At the door. The dog is friendly. Mostly."},
-    {Handoff::LeaveAtDoor, "Leave at my door. Ignore the smell."},
-    {Handoff::HandItToMe, "Hand it to me. I'm the one in the bathrobe."},
-    {Handoff::HandItToMe, "Hand it to me. Raccoons got the last three."},
-    {Handoff::HandItToMe, "Hand it to me, quietly. I'm not telling my wife."},
-    {Handoff::HandItToMe, "Hand it to me please. The bell is broken."},
-    {Handoff::HandItToMe, "Hand it to me. I will be counting the fries."},
-    {Handoff::HandItToMe, "I'm at the door. Honk and I'm calling the cops."},
-    {Handoff::MeetOutside, "I'm on the corner. Not like that."},
-    {Handoff::MeetOutside, "Meet me on the corner. My car just got towed."},
-    {Handoff::MeetOutside, "I'm at the crossing. Look for the hungry one."},
-    {Handoff::MeetOutside, "On the corner. My boss thinks I'm at the dentist."},
-    {Handoff::MeetOutside, "Waiting on the corner. My ride is an hour late."},
-    {Handoff::MeetOutside, "Bring it to the corner. I don't tell apps where I live."},
+    {Spot::FrontDoor, kLeaveIt, "Leave it at my door. Baby asleep, do NOT knock."},
+    {Spot::FrontDoor, kLeaveIt, "Leave at my door. The gator in the yard is mine."},
+    {Spot::FrontDoor, kLeaveIt, "Leave it on the step. The HOA is watching."},
+    {Spot::FrontDoor, kLeaveIt, "Put it by the door and text me. I'm live streaming."},
+    {Spot::FrontDoor, kLeaveIt, "Leave at my door. If my ex answers, wrong house."},
+    {Spot::FrontDoor, kLeaveIt, "At the door. The dog is friendly. Mostly."},
+    {Spot::FrontDoor, kInPerson, "Hand it to me. I'm the one in the bathrobe."},
+    {Spot::FrontDoor, kInPerson, "Hand it to me. Raccoons got the last three."},
+    {Spot::FrontDoor, kInPerson, "Hand it to me please. The bell is broken."},
+    {Spot::FrontDoor, kInPerson, "Hand it to me. I will be counting the fries."},
+    {Spot::BackDoor, kLeaveIt, "Leave it at the back door. My diet starts out front."},
+    {Spot::BackDoor, kLeaveIt, "Go around back. The front door is just for cops."},
+    {Spot::BackDoor, kLeaveIt, "Back door please. My roommate eats everything."},
+    {Spot::BackDoor, kLeaveIt, "Around the back, on the step. Ignore the still."},
+    {Spot::BackDoor, kInPerson, "Come around back. I'm not telling my wife."},
+    {Spot::BackDoor, kInPerson, "I'm out back. Follow the smell of lighter fluid."},
+    {Spot::BackDoor, kInPerson, "Meet me at the back door. Front's painted shut."},
+    {Spot::Mailbox, kLeaveIt, "Leave it by the mailbox. The dog knows the porch."},
+    {Spot::Mailbox, kLeaveIt, "By the mailbox. The porch is not up to code."},
+    {Spot::Mailbox, kInPerson, "I'll be at the mailbox. I need the steps."},
+    {Spot::Mailbox, kInPerson, "Meet me at the mailbox. My in-laws are in there."},
+    {Spot::Corner, kInPerson, "I'm on the corner. Not like that."},
+    {Spot::Corner, kInPerson, "Meet me on the corner. My car just got towed."},
+    {Spot::Corner, kInPerson, "I'm at the crossing. Look for the hungry one."},
+    {Spot::Corner, kInPerson, "On the corner. My boss thinks I'm at the dentist."},
+    {Spot::Corner, kInPerson, "Bring it to the corner. I don't tell apps where I live."},
 };
 inline constexpr int kInstructionCount = static_cast<int>(sizeof(kInstructions) / sizeof(kInstructions[0]));
 

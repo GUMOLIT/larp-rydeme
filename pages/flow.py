@@ -25,14 +25,15 @@ def flow():
             node("SceneName", text=SCREEN),
             type="StateUIObjectStreamedSceneHost",
         ),
-        node("LinkMap", node("Item", target("exit_app"), node("LinkInfo", text="LINK_TO_EXTERNAL"), key="exit_app")),
+        node("LinkMap", node("Item", target("exit_app"), node("LinkInfo", text="LINK_TO_EXTERNAL"), key="exit_app"),
+             node("Item", target("to_app_camera"), node("LinkInfo", text="LINK_TO_EXTERNAL"), key="to_app_camera")),
     )
     resource = node("Item", node("Name", text=SCREEN), type="UIObjectSceneStreamingDependencyResource")
     return node(
         "rage__fwuiFlowBlock",
         node("ID", text="app_sandbox"),
         node("EntryPoints", node("Item", target("app_hotbox_main"), node("ID", text="default"))),
-        node("ExitPoints", node("Item", node("ID", text="exit_app"))),
+        node("ExitPoints", *(node("Item", node("ID", text=way)) for way in ("exit_app", "to_app_camera"))),
         node(
             "FlowRoot",
             node("ID", text="code_generated_resource_loader"),
