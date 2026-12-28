@@ -138,7 +138,7 @@ private:
         const hotbox::Merchant& shop = driver.offer().shop();
         const bool isReady = driver.stage() == hotbox::Page::AtStore && driver.orderReady();
         const bool isOnCounter = isReady && driver.isHandedOut();
-        stoppedAt_ = isReady && isAtWindow(shop, world, player) ? std::min(stoppedAt_, world.seconds) : kNever;
+        stoppedAt_ = isReady && world.bag != hotbox::Bag::InHand && isAtWindow(shop, world, player) ? std::min(stoppedAt_, world.seconds) : kNever;
         if (world.seconds - stoppedAt_ > kReachOut) handIntoCar(shop, player);
         if (isOnCounter && !bag_.isSomewhere()) bringOut(driver.offer(), world, player);
         if (take_.offer(isHeldOut_ && bag_.look(player) == hotbox::Bag::Waiting && flatDistance(world.player, shop.counter.staff) < kAcrossCounter)) bag_.giveToCourier(player);
@@ -172,16 +172,16 @@ private:
     }
 
     static bool isAtWindow(const hotbox::Merchant& shop, const hotbox::World& world, Ped player) {
-        constexpr float kArmsReach = 3.2f, kStanding = 0.8f;
-        if (world.onFoot || !shop.hasWindow() || flatDistance(world.player, shop.lane()) > kArmsReach) return false;
+        constexpr float kBeforeWindow = 4.5f, kStanding = 0.8f;
+        if (world.onFoot || !shop.hasWindow() || flatDistance(world.player, shop.lane()) > kBeforeWindow) return false;
         const Vehicle car = PED::GET_VEHICLE_PED_IS_USING(player, FALSE);
-        return ENTITY::GET_ENTITY_SPEED(car) < kStanding && VEHICLE::IS_THIS_MODEL_A_CAR(ENTITY::GET_ENTITY_MODEL(car));
+        return ENTITY::GET_ENTITY_SPEED(car) < kStanding && !PED::IS_PED_ON_ANY_BIKE(player) && !PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player).valid();
     }
 
-    // The game itself hides a bag in the hand of someone in a car, and shows it again when they get out.
     void handIntoCar(const hotbox::Merchant& shop, Ped player) {
         bag_.remove();
         isHeldOut_ = false;
+        stoppedAt_ = kNever;
         bagRefused_ = !bag_.stand(vec(shop.window.ahead(0.6f)), hotbox::Bag::Waiting);
         if (bagRefused_) return;
         if (staff_.find(shop.window, player)) staff_.say(player, speech::kHereYouGo);
