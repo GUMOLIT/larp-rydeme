@@ -1,6 +1,8 @@
 // Waits for a photo of the bag, taken with the phone's own camera.
 #pragma once
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "sdk/inc/main.h"
@@ -17,7 +19,7 @@ public:
     Result step(const Vector3& bag) {
         if (!waits_) return Result::None;
         const bool wasTaking = std::exchange(isTaking_, isShutterOpen());
-        if (isTaking_ && !wasTaking) hasBag_ = isInFrame(bag);
+        if (isTaking_ && !wasTaking) hasBag_ = shows(bag);
         const int before = std::exchange(photos_, count());
         if (photos_ <= before) return Result::None;
         return hasBag_ ? Result::Good : Result::NoBag;
@@ -29,10 +31,15 @@ private:
         return GRAPHICS::GET_STATUS_OF_TAKE_HIGH_QUALITY_PHOTO() == kPending;
     }
     static int count() { return GRAPHICS::_GET_CURRENT_NUMBER_OF_LOCAL_PHOTOS(); }
-    static bool isInFrame(const Vector3& bag) {
+    // From close by the camera can't look down far enough for the whole bag, so its upper half will do.
+    static bool shows(const Vector3& bag) {
+        constexpr float kHeights[] = {0.05f, 0.2f, 0.33f};
+        return std::any_of(std::begin(kHeights), std::end(kHeights), [&](float height) { return isInFrame({bag.x, bag.y, bag.z + height}); });
+    }
+    static bool isInFrame(const Vector3& part) {
         constexpr float kLeft = 0.22f, kRight = 0.78f;
         float x = 0, y = 0;
-        return worldToScreen(&bag, &x, &y) && x > kLeft && x < kRight && y > 0 && y < 1 && isInSight(bag);
+        return worldToScreen(&part, &x, &y) && x > kLeft && x < kRight && y > 0 && y < 1 && isInSight(part);
     }
     static bool isInSight(const Vector3& bag) {
         constexpr float kBagSize = 0.6f;
