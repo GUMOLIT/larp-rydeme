@@ -18,7 +18,7 @@ inline bool isOn(Ped person) {
 class Prompt {
 public:
     // The game has "Order" of a shop and "Taunt" for people on the street on one of these each, so ours takes the other.
-    static constexpr Hash kForStaff = names::joaat("INPUT_CONTEXT_X"), kForPeople = static_cast<Hash>(-17122892);
+    static constexpr Hash kForStaff = names::joaat("INPUT_CONTEXT_X"), kForPeople = names::joaat("INPUT_INTERACT_LOCKON_Y");
 
     enum class Shown { OnFoot = 1, InVehicle = 2 };
 
