@@ -69,6 +69,19 @@ TEST("on the way the road behind the driver goes, and a wrong turn asks for a ne
     CHECK(again.size() == 1 && again.front().leg == Leg::ToStore && flatDistance(again.front().from, p.world.player) < 1);
 }
 
+TEST("the way left to the customer is measured along the road") {
+    Player p;
+    RoadBook book;
+    p.start(), p.waitForOffer(), p.pickUp();
+    CHECK(p.driver.stage() == Page::ToCustomer && book.metresLeft(p.driver, p.world) == 0);
+    answerAll(book, book.update(p.driver, p.world));
+    const Point door = p.driver.offer().door;
+    const float all = std::fabs(p.world.player.x - door.x) + std::fabs(p.world.player.y - door.y);
+    CHECK(std::fabs(book.metresLeft(p.driver, p.world) - all) < 1);
+    p.world.player = {door.x, p.world.player.y, 0};
+    CHECK(std::fabs(book.metresLeft(p.driver, p.world) - std::fabs(p.world.player.y - door.y)) < 1);
+}
+
 TEST("a game that knows no roads gets straight lines and the estimate") {
     Player p;
     RoadBook book;

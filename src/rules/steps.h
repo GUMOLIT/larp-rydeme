@@ -10,14 +10,14 @@ namespace hotbox {
 
 enum class Page {
     Home, ChooseMode, Looking, Paused, Offer, ConfirmDecline, ToStore, AtStore, ToCustomer, AtCustomer, ConfirmUnassign,
-    Paid, Ended, Earnings, Ratings, History, HelpPage, Messages, PinCode, AddOn,
+    Paid, Ended, Earnings, Ratings, History, HelpPage, Messages, AddOn,
 };
 
 enum class Action {
     GoOnline, ByOffer, ByTime, OpenEarnings, OpenRatings, Accept, Decline, KeepOffer, ReallyDecline, Directions, ArrivedAtStore, AskStaff,
     ConfirmPickup, ArrivedAtCustomer, TakePhoto, CompleteDelivery, Unassign, KeepOrder, ReallyUnassign, KeepDriving, Pause,
     Resume, GoOffline, FastPay, CloseSummary, OpenHistory, RemindOfRush, Back,
-    OpenHelp, OpenMessages, SayOnMyWay, SayWaiting, SayHere, AskWhichDoor, CallCustomer, PauseAfter, EnterPin0, EnterPin1, EnterPin2, AskPinAgain,
+    OpenHelp, OpenMessages, SayOnMyWay, SayWaiting, SayHere, AskWhichDoor, CallCustomer, PauseAfter,
     AddToRoute, SkipAddOn, DropNext, ToHotspot,
 };
 
@@ -26,7 +26,7 @@ enum class Event {
     Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, TakeBagFirst, AskStaffFirst, PutBagDownFirst, HandBagFirst,
     NothingToPayOut, PaidOutToday, RemovedFromByTime, TipAdded, RushBegan,
     WentOffline, NoStoresNear,
-    CustomerWrote, CustomerComesOut, CustomerNeverCame, CustomerNotOut, CustomerSpeaks, WrongPin, StopDone, SupportCancelled,
+    CustomerWrote, CustomerComesOut, CustomerNeverCame, CustomerNotOut, CustomerThanks, StopDone, SupportCancelled,
     AddOnArrived, AddOnGone, NextOrderBegan,
 };
 
@@ -42,7 +42,7 @@ struct World {
     bool inCar = false;  // and so welcome at a drive-through
     bool hasPeople = true;  // customers stand at their doors
     Bag bag = Bag::Unknown;
-    bool hasMetCustomer = false;  // they stand in front of each other
+    float roadLeft = 0;  // metres to the customer, 0 while nobody knows the way
 };
 
 struct Shift {

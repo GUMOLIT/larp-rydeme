@@ -1,4 +1,4 @@
-// What customers write and say. Each has one of these voices, and a few lines for every occasion.
+// What customers write. Each has one of these voices, and a few lines for every occasion.
 #pragma once
 #include <string>
 
@@ -11,19 +11,17 @@ enum class Voice {
     Polite,  // Full sentences, with a please or a thank you.
     Brief,  // One to four words, no punctuation.
     Friendly,  // Warm and conversational, with the occasional exclamation point.
-    Casual,  // Lowercase texts with a little shorthand, and relaxed at the door.
+    Casual,  // Lowercase texts with a little shorthand.
     Impatient,  // Short on patience and ready to eat.
 };
 
 enum class Cue {
     OnMyWay, StillWaiting, FrontDoor, BackDoor, Corner, HereWaiting, HereComing, HereLeave,
-    FirstText, ImpatientText, CrashText, Greeting, Pin, ThanksGood, ThanksLate, ThanksRuined,
+    FirstText, ImpatientText, WrongTurnText, ThanksGood, ThanksLate, ThanksRuined,
 };
 
-inline constexpr const char* kPinMark = "{pin}";  // stands for the four digits of the customer
-
 inline constexpr int kMostTakes = 3;
-inline constexpr const char* kDialog[6][16][kMostTakes] = {
+inline constexpr const char* kDialog[6][14][kMostTakes] = {
     {  // Plain
         {"Okay, thanks.", "See you in a bit.", "Got it. I'll watch for you."},
         {"That's fine.", "Okay, thanks for the update.", "Did they say how much longer?"},
@@ -35,12 +33,10 @@ inline constexpr const char* kDialog[6][16][kMostTakes] = {
         {"You can leave it at the door.", "Just set it by the door, thanks.", "Okay, leave it outside my door."},
         {"Can you get a fork with that?", "Hey, can you make sure it's all in there?", "Can you ask for ketchup?"},
         {"How far out are you?", "Are you almost here?", "Hey, what time do you think you'll be here?"},
-        {"Did you just crash? Are you okay?", "The map shows you off the road. You okay?"},
-        {"Hey, how's it going?", "Hi, that's mine.", "Hey, over here."},
-        {"The code's {pin}.", "Let me look. It's {pin}."},
-        {"Thanks, have a good one.", "Looks good. Thanks.", "Thanks. Take care."},
-        {"Took a while, huh? Thanks.", "I was starting to wonder. Thanks.", "Well, at least it's here."},
-        {"Hey, the bag's soaked.", "What happened? It's all over the bag.", "Oh, the whole thing's upside down."},
+        {"I think you missed the turn.", "Pretty sure it's the other way."},
+        {"Got it. Thanks.", "Thanks, have a good one.", "Just grabbed it, thank you."},
+        {"Got it. Took a while, huh?", "I was starting to wonder. Thanks.", "Well, at least it's here."},
+        {"Hey, the bag's soaked.", "What happened? It's all over the bag.", "The whole thing's upside down."},
     },
     {  // Polite
         {"Thank you for letting me know.", "I'll see you soon. Thank you.", "Great, I'll keep an eye out for you."},
@@ -53,14 +49,10 @@ inline constexpr const char* kDialog[6][16][kMostTakes] = {
         {"Please leave it at my door.", "You can set it by the door. Thank you.", "Would you leave it at the door, please?"},
         {"Could you please ask for extra sauce?", "Would you mind getting some napkins?", "Could you check for utensils, please?"},
         {"Do you have an updated arrival time?", "Could you let me know how far away you are?", "Will you be here soon?"},
-        {"Are you all right? Did you hit something?", "Did you have an accident? Are you okay?"},
-        {"Hello, how are you?", "Hi, thank you for coming.", "Hello. Is that my order?"},
-        {"Yes, the number is {pin}.", "Just a moment, please. It's {pin}."},
-        {"Thank you very much. Have a nice day.", "Thank you for getting here so quickly.", "I appreciate it. Drive safely."},
+        {"I think you may have missed the turn.", "Sorry, I think it's the other way."},
+        {"Thank you very much. Have a nice day.", "Thank you for getting here so quickly.", "I have it now. Thank you, drive safely."},
         {"Thank you. I hope it's still warm.", "It's a bit late, but thank you.", "I wish I'd known it would take so long."},
-        {"I'm sorry, but the food's spilled everywhere.",
-         "Oh dear, the bottom of the bag's torn open.",
-         "Could you hold on a second? It's all leaking out."},
+        {"I'm sorry, but the food's spilled everywhere.", "The bottom of the bag is torn open.", "Did something happen on the way? It's a mess."},
     },
     {  // Brief
         {"ok", "thanks", "see you soon"},
@@ -73,12 +65,10 @@ inline constexpr const char* kDialog[6][16][kMostTakes] = {
         {"leave at door", "by the door please", "at my door thanks"},
         {"extra napkins please", "can you get ketchup", "need a fork please"},
         {"how far", "any update", "almost here"},
-        {"you ok", "did you crash"},
-        {"Hey.", "Hi there.", "That for me?"},
-        {"{pin}.", "Code's {pin}."},
-        {"Thanks.", "Appreciate it.", "Have a good one."},
-        {"Finally.", "Took a while.", "Better late than never."},
-        {"What happened?", "The bag ripped.", "It all spilled."},
+        {"wrong way", "you missed the turn"},
+        {"thanks", "got it thanks", "appreciate it"},
+        {"finally", "took a while", "better late than never"},
+        {"what happened", "the bag ripped", "it all spilled"},
     },
     {  // Friendly
         {"Great, thanks!", "Awesome, see you soon!", "Perfect, I'll look out for you."},
@@ -90,34 +80,30 @@ inline constexpr const char* kDialog[6][16][kMostTakes] = {
         {"Great, I'm coming out!", "Be right out, thanks!", "Just grabbing my shoes, see you in a sec!"},
         {"By the door would be great!", "You can leave it at my door, thanks!", "Just pop it by the door please!"},
         {"Hi! Could you grab a couple of forks?", "Hey, mind asking for some hot sauce?", "Can you grab a few napkins? Thanks!"},
-        {"Hey! Are you getting close?", "Hi, how much longer do you think it'll be?", "Hey, still on your way?"},
-        {"Oh no, did you crash? Are you okay?", "Hey, you okay? Looks like you hit something!"},
-        {"Hey! How are you?", "Hi there! How's it going?", "Hey, you found me!"},
-        {"Oh, here it is! {pin}.", "Sure thing, it's {pin}."},
-        {"Thanks so much! Have a good one.", "Oh, that smells good. Thanks!", "Thanks! You got here fast."},
-        {"Hey, glad it made it. Thanks!", "Long wait, huh? Thanks for bringing it.", "I was getting pretty hungry! Thanks."},
+        {"Hey! Are you getting close?", "Hi, how much longer do you think it'll be?", "Hey, still on your way? I'm so hungry!"},
+        {"Hey, I think you passed the turn!", "You missed the turn! Just come back around."},
+        {"Got it, thanks so much!", "Oh, that smells good. Thanks!", "Thanks! You got here fast."},
+        {"Hey, glad it made it. Thanks!", "Long wait, but it's here. Thanks!", "I was getting pretty hungry! Thanks."},
         {"Oh no, it's all spilled!", "Oh wow, did the bag break?", "Aw, the food's all over the place."},
     },
     {  // Casual
         {"ok cool", "sounds good thanks", "alright see u soon"},
-        {"np", "all good", "ok lmk when you leave"},
+        {"np", "all good im not going anywhere", "ok lmk when you leave"},
         {"front door pls", "the one out front"},
         {"back door thanks", "use the door out back"},
         {"im on the corner", "right on the street corner"},
         {"im outside already", "im outside where are you", "i think i see u im outside"},
         {"omw out", "ok coming now", "gimme a sec im coming out"},
-        {"just leave it by the door", "at my door is fine thanks", "drop it at the door pls"},
-        {"hey can u grab some ranch", "can you get a straw too", "hey make sure nothings missing pls"},
-        {"hey how far are u", "you close yet?", "still coming?"},
-        {"wait did u just crash", "oh shit you ok?? saw that on the map"},
-        {"Hey, what's up?", "Hey, is that mine?", "Hey, how you doing?"},
-        {"Yeah, it's {pin}.", "Uh, hang on. {pin}."},
-        {"Thanks a lot.", "Oh nice, thanks.", "Thanks, have a good one."},
-        {"Damn, that took a minute.", "Hope it's still hot.", "Yeah, it's late, but thanks."},
-        {"Oh man, it's leaking.", "Damn, what happened to the bag?", "Wait, the whole thing spilled?"},
+        {"just leave it i look terrible rn", "at my door is fine thanks", "drop it at the door pls"},
+        {"hey can u grab some ranch", "if theres extra fries im not saying no", "hey make sure nothings missing pls"},
+        {"hey how far are u", "you close yet? im starving", "still coming?"},
+        {"uh i think you missed the turn", "wait where are u going lol"},
+        {"got it thanks", "oh nice still hot", "youre the best thanks"},
+        {"damn that took a minute", "its cold but ill eat it", "yeah its late but thanks"},
+        {"oh man its leaking", "damn what happened to the bag", "bro did you sit on it"},
     },
     {  // Impatient
-        {"Okay. How long from there?", "Good, I'm starving.", "Alright. See you soon."},
+        {"Okay. How long from there?", "Good, I skipped lunch for this.", "Alright. See you soon."},
         {"Still? How much longer?", "Can you ask what's taking so long?", "Okay. Let me know when you leave."},
         {"The front door.", "Just use the front door."},
         {"Back door.", "It's the door out back."},
@@ -127,10 +113,8 @@ inline constexpr const char* kDialog[6][16][kMostTakes] = {
         {"Just leave it at the door.", "Put it by the door. No need to wait.", "Leave it at my door please."},
         {"Can you check they got everything?", "Can you get extra napkins?", "Ask for extra sauce please."},
         {"What's taking so long?", "How many more minutes?", "You almost here? It's getting late."},
-        {"Did you just hit something??", "Are you okay? Looks like you just crashed."},
-        {"Hey, that mine?", "Hi. You got my order?", "Yeah, over here."},
-        {"It's {pin}.", "Right, {pin}."},
-        {"Thanks. I'm starving.", "Good, it's still hot. Thanks.", "Thanks, have a good one."},
+        {"You're going the wrong way.", "Where are you going? It's the other way."},
+        {"Got it. I'm starving.", "Good, it's still hot. Thanks.", "Finally some food. Thanks."},
         {"That took forever.", "I've been waiting a long time.", "Finally. Is it even warm?"},
         {"Seriously? It's all over the bag.", "How am I supposed to eat this?", "The whole order's ruined."},
     },

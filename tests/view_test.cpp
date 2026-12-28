@@ -133,22 +133,4 @@ TEST("two customers share the store page, and each has the drop-off page alone")
     CHECK(false);
 }
 
-TEST("a PIN reads digit by digit, and its page offers three of them") {
-    CHECK(spaced(4821) == "4 8 2 1");
-    for (uint64_t seed = 1; seed < 100; seed++) {
-        Walk w(seed);
-        w.driver.chances.pin = 1;
-        w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200), w.pass(3), w.press(Action::Accept);
-        if (!w.driver.offer().pin) continue;
-        w.driver.target(w.world.player), w.pass(1), w.pass(60), w.driver.press(Action::AskStaff, w.world), w.press(Action::ConfirmPickup);
-        w.driver.target(w.world.player), w.pass(1);
-        CHECK(look(w.driver, w.world).on(pages::Switch::NeedsCustomer) && !look(w.driver, w.world).on(pages::Switch::NeedsPhoto));
-        CHECK(w.press(Action::CompleteDelivery) && w.driver.page() == Page::PinCode);
-        const View v = look(w.driver, w.world);
-        CHECK(v.buttons.size() == 4 && v.buttons[0].label.size() == 7 && v.buttons[3].action == Action::AskPinAgain);
-        return;
-    }
-    CHECK(false);
-}
-
 int main() { return runTests(); }

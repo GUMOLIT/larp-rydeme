@@ -54,7 +54,6 @@ public:
         for (const phone::Message& message : phone_watch::take()) listener_.hear(message, now_);
         for (const phone::Press press : listener_.takePresses()) answer(press);
         world_.bag = errand_.lookAtBag(driver_, world_, player_);
-        world_.hasMetCustomer = errand_.hasMetCustomer();
         driver_.tick(world_);
         errand_.follow(driver_, world_, player_);
         if (driver_.hasFood()) driver_.shake(jolts_.feel(ride()));
@@ -106,14 +105,14 @@ private:
         return true;
     }
 
-    // The map needs roads while it can be seen, and an order that comes needs its miles.
+    // The map needs roads while it can be seen, an order that comes needs its miles, and a customer watches the driver come.
     void findRoads() {
-        around_.roads = nullptr;
+        around_.roads = nullptr, world_.roadLeft = 0;
         finder_.step(book_);
-        if (!listener_.open() && !driver_.coming()) return;
+        if (!listener_.open() && !driver_.coming() && driver_.stage() != hotbox::Page::ToCustomer) return;
         for (const hotbox::RoadBook::Ask& ask : book_.update(driver_, world_)) finder_.ask(ask);
         if (const std::optional<float> miles = book_.milesOf(driver_)) driver_.measured(*miles);
-        around_.roads = &book_;
+        around_.roads = &book_, world_.roadLeft = book_.metresLeft(driver_, world_);
     }
 
     // Once for each order: a time that is worked out again wanders with the rounding of the game's clock.
@@ -196,8 +195,7 @@ private:
             case Event::CustomerNeverCame:
                 Buzz::hint(driver_.isKept() ? "Nobody came. Support pays you, and the food is yours." : "Nobody came. Leave the order here and take a photo of it.");
                 break;
-            case Event::CustomerSpeaks: hudSubtitle(driver_.spoken().c_str(), 6000); break;
-            case Event::WrongPin: Buzz::hint("That isn't the PIN. Ask again if you missed it."); break;
+            case Event::CustomerThanks: buzz_.say(driver_.thanks(), now_); break;
             case Event::StopDone: buzz_.say("One down. Next: " + customer + ".", now_); break;
             case Event::SupportCancelled: buzz_.say("Support cancelled the ruined order. You keep the base pay.", now_); break;
             case Event::OrderReady:

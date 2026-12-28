@@ -11,7 +11,7 @@ BUTTON_HEIGHT, BUTTON_GAP, BUTTON_FLOOR = 112, 20, 60
 BUTTONS_ON = {
     "home": 4, "choose_mode": 2, "looking": 4, "paused": 3, "offer": 2, "confirm_decline": 2, "to_store": 2, "at_store": 3,
     "to_customer": 2, "at_customer": 3, "confirm_unassign": 2, "paid": 2, "ended": 2, "earnings": 3, "ratings": 1, "history": 1,
-    "help_page": 4, "messages": 4, "pin_code": 4, "add_on": 2, "splash": 1,
+    "help_page": 4, "messages": 4, "add_on": 2, "splash": 1,
 }
 
 
@@ -345,15 +345,6 @@ def messages():
     ]
 
 
-def pin_code():
-    return [
-        *paper("Enter their PIN"),
-        text(MARGIN, 210, INNER, slot="pin_words", size=48, lines=3),
-        rect(MARGIN, 470, INNER, 200, PAPER, 20),
-        text(MARGIN + 28, 494, INNER - 56, "Support asks for a PIN when an order went missing before.", size=44, color=SOFT, lines=3),
-    ]
-
-
 def splash():
     return [
         rect(0, 0, WIDTH, HEIGHT, RED),
@@ -366,7 +357,7 @@ def splash():
 PAGES = [
     home, choose_mode, looking, paused, offer, confirm_decline, to_store, at_store, to_customer, at_customer,
     confirm_unassign, paid, ended, earnings, ratings, history,
-    help_page, messages, pin_code, add_on, splash,
+    help_page, messages, add_on, splash,
 ]
 
 

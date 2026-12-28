@@ -21,7 +21,6 @@ BUTTON_WORDS = [
     [("Back", GREY)],
     [("Message customer", GREY), ("Take a break after this order", GREY), ("Unassign", GREY), ("Back", GREY)],
     [("Still waiting for the kitchen", GREY), ("Which entrance?", GREY), ("Call", GREY), ("Back", GREY)],
-    [("4 8 2 1", GREY), ("4 8 2 7", GREY), ("4 8 9 1", GREY), ("Ask again", GREY)],
     [("Add to route  0:38", RED), ("Decline", GREY)],
     [],
 ]
@@ -72,7 +71,6 @@ WORDS = {
     "chat_1": "Okay. Let me know when you leave.",
     "chat_2": "Which entrance is it?",
     "chat_3": "Could you come to the back door, please?",
-    "pin_words": "Kayleigh U. told you four digits as you handed over the order. Which ones?",
     "meeting_title": "Waiting for Kayleigh U.",
     "meeting_words": "If nobody comes, support sorts it out with you.",
     "acceptance_after": "86%",

@@ -64,6 +64,15 @@ public:
         return metres / kMetresPerMile;
     }
 
+    // Along the road from the driver to the customer they are on the way to. 0 while the game has found none.
+    float metresLeft(const Driver& driver, const World& world) const {
+        const size_t leg = index(Leg::ToDoor);
+        const Road& road = entries_[leg].road;
+        if (driver.stage() != Page::ToCustomer || !wants_[leg] || !wants_[leg]->isDriven || road.empty()) return 0;
+        const auto here = road.begin() + static_cast<std::ptrdiff_t>(nearestOn(road, world.player));
+        return flatDistance(world.player, *here) + lengthOf(Road(here, road.end()));
+    }
+
 private:
     struct Want {
         Point from, to;

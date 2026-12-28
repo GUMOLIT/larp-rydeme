@@ -10,7 +10,6 @@ class CustomerPed {
 public:
     bool isHere() const { return ped_.valid() && ENTITY::DOES_ENTITY_EXIST(ped_); }
     Ped ped() const { return ped_; }
-    bool hasGreeted() const { return hasGreeted_; }
 
     // Who is late comes around the house, from a place the player isn't looking at, and up to the player.
     void come(const hotbox::Offer& offer, Vector3 door, Ped player, bool isLate, double seconds) {
@@ -36,7 +35,7 @@ public:
 
     bool isWithReachOf(Ped player) const { return isWithin(player, kReaches); }
 
-    void thank(Ped player) const { speech::say(ped_, player, speech::kThanks); }
+    void take(Ped player, bool isFine) const { speech::say(ped_, player, isFine ? speech::kThanks : speech::kAnnoyed); }
 
     void leave() {
         refused_ = hasGreeted_ = false;

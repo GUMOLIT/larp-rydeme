@@ -1,4 +1,4 @@
-// What a driver and a customer write and say to each other.
+// What a driver and a customer write to each other.
 #pragma once
 #include <optional>
 #include <string>
@@ -18,20 +18,6 @@ inline const char* wordsOn(Topic topic) {
         case Topic::WhichDoor: return "Which entrance is it?";
         default: return "You called.";
     }
-}
-
-// A PIN as people say it: digit by digit.
-inline std::string spaced(int pin) {
-    std::string out;
-    for (const char digit : std::to_string(pin)) out += (out.empty() ? "" : " ") + std::string(1, digit);
-    return out;
-}
-
-// What the customer says out loud.
-inline std::string spoken(const Drop& by, Cue cue, Random& random) {
-    std::string words = lineOf(by.who().voice, cue, random);
-    if (const size_t mark = words.find(kPinMark); mark != std::string::npos) words.replace(mark, std::char_traits<char>::length(kPinMark), spaced(by.pin));
-    return by.who().name + (": " + words);
 }
 
 struct ChatLine {

@@ -241,13 +241,12 @@ private:
         const bool isWaiting = driver_.isHandedOver() && !m.isHere() && m.isAnnounced();
         view_.on(Switch::WaitsForCustomer) = isWaiting;
         view_.size(Size::Wait) = static_cast<float>(m.secondsLeft(world_.seconds) / Meeting::kWaits) * (kBarWidth - 120);
-        text(Text::PinWords) = customer + " told you four digits as you handed over the order. Which ones?";
         const auto say = [&](const std::string& title, const std::string& words) { text(Text::MeetingTitle) = title, text(Text::MeetingWords) = words; };
         if (driver_.isKept()) say("Nobody came", "Support pays you in full, and the food is yours.");
         else if (isWaiting) say("Waiting for " + customer, "If nobody comes, support sorts it out with you.");
         else if (!m.isHere()) say("Nobody here yet", "Tell " + customer + " that you're here.");
-        else if (world_.bag == Bag::Given) say("Order handed over", m.needsPin() ? "Now enter the PIN they told you." : "Complete the delivery.");
-        else say(customer + (m.isLate() ? " is coming out" : " is waiting"), m.needsPin() ? "They'll tell you a PIN when you hand over the order." : "Hand them the order.");
+        else if (world_.bag == Bag::Given) say("Order handed over", "Complete the delivery.");
+        else say(customer + (m.isLate() ? " is coming out" : " is waiting"), "Hand them the order.");
     }
 
     void chat() {
@@ -439,13 +438,6 @@ private:
                                      : driver_.stage() == Page::AtStore ? Button{"Still waiting for the kitchen", Action::SayWaiting, kGrey}
                                                                          : Button{"On my way", Action::SayOnMyWay, kGrey};
                 return {first, {"Which entrance?", Action::AskWhichDoor, kGrey}, {"Call", Action::CallCustomer, kGrey}, back};
-            }
-            case Page::PinCode: {
-                std::vector<Button> choices;
-                constexpr Action kEnter[] = {Action::EnterPin0, Action::EnterPin1, Action::EnterPin2};
-                for (size_t i = 0; i < std::size(kEnter); i++) choices.push_back({spaced(driver_.meeting().choices()[i]), kEnter[i], kGrey});
-                choices.push_back({"Ask again", Action::AskPinAgain, kGrey});
-                return choices;
             }
             case Page::AddOn: return {{"Add to route  " + countdown(driver_.offerSecondsLeft(world_)), Action::AddToRoute, kRed}, {"Decline", Action::SkipAddOn, kGrey, true}};
             case Page::ConfirmUnassign: return {{driver_.hasFood() ? "Cancel order" : "Unassign order", Action::ReallyUnassign, kRed}, {"Keep order", Action::KeepOrder, kGrey}};

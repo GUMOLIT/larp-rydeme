@@ -68,7 +68,6 @@ struct Drop {
     int houseNumber = 0;
     std::vector<int> dishes;
     int tip = 0;               // cents
-    int pin = 0;               // four digits that the customer says at the handover, 0 for none
     Presence presence = Presence::AtTheDoor;
 
     const Customer& who() const { return kCustomers[customer]; }
@@ -119,8 +118,9 @@ struct Chances {
     double lateTip = 0.12;
     double twoStops = 0.15;   // the kitchen has a second order for the same direction
     double addOn = 0.35;      // another order comes while the driver is on the way to a customer
-    double pin = 0.2, inside = 0.15, away = 0.1;  // of the orders that are handed over
+    double inside = 0.15, away = 0.1;  // of the orders that are handed over
     double firstText = 0.5;   // the customer writes before the food is picked up
+    double thanks = 0.6;      // they write after an order was left at the door
 };
 inline constexpr Chances kNothingUnusual{0, 0, 0, 0, 0, 0, 0};
 
@@ -175,7 +175,6 @@ inline Drop makeDrop(Random& random, const Address& place, int instruction, cons
     if (!drop.note().inPerson) return drop;
     if (random.chance(chances.away)) drop.presence = Presence::Away;
     else if (random.chance(chances.inside)) drop.presence = Presence::Inside;
-    if (random.chance(chances.pin)) drop.pin = random.between(1000, 9999);
     return drop;
 }
 

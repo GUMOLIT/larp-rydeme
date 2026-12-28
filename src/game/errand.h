@@ -35,8 +35,6 @@ public:
         return leg_ == Leg::Store ? lookInStore(driver, world, player) : lookOnTheWay(driver, world, player);
     }
 
-    bool hasMetCustomer() const { return customer_.hasGreeted(); }
-
     // The bag, or the door when there is none in the world.
     Vector3 bagAt(const hotbox::Driver& driver) const { return bag_.isSomewhere() ? bag_.at() : vec(driver.offer().door); }
 
@@ -250,7 +248,7 @@ private:
         const bool isLate = driver.meeting().isLate();
         if (flatDistance(world.player, driver.offer().door) < kCustomerFrom) customer_.come(driver.offer(), vec(driver.offer().door), player, isLate, world.seconds);
         const bool canGive = world.bag == hotbox::Bag::InHand && world.onFoot && driver.stage() == hotbox::Page::AtCustomer;
-        if (give_.offer(customer_.ped(), canGive && customer_.isWithReachOf(player))) bag_.giveToCustomer(customer_.ped()), customer_.thank(player);
+        if (give_.offer(customer_.ped(), canGive && customer_.isWithReachOf(player))) bag_.giveToCustomer(customer_.ped()), customer_.take(player, world.seconds <= driver.dueAt() && !driver.isRuined());
         else customer_.lookOutFor(player, vec(driver.offer().door), world.seconds);
     }
 
