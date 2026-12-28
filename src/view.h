@@ -188,7 +188,7 @@ private:
         text(Text::OfferStore) = o.shop().name;
         text(Text::OfferItems) = "Pickup, " + plural(itemsOf(o), "item", "items");
         text(Text::OfferDropoffTitle) = o.later.empty() ? "Customer dropoff" : "2 customer dropoffs";
-        text(Text::OfferDropoff) = o.later.empty() ? handoffWords(o, !o.note().inPerson) : miles(streetMiles(o.door, o.later.front().door)) + " apart, one bag each";
+        text(Text::OfferDropoff) = o.later.empty() ? handoffWords(!o.note().inPerson) : miles(streetMiles(o.door, o.later.front().door)) + " apart, one bag each";
         text(Text::AddOnWords) = isAddOn ? "Saying no doesn't change this order." : "";
     }
 
@@ -204,7 +204,7 @@ private:
         text(Text::StorePlace) = around_.storeStreet.empty() ? "See the map" : around_.storeStreet;
         text(Text::DoorPlace) = around_.doorStreet.empty() ? "See the map" : o.onCorner() ? around_.doorStreet : std::to_string(o.houseNumber) + " " + around_.doorStreet;
         text(Text::StoreTip) = storeTip();
-        text(Text::Handoff) = handoffWords(o, isLeft());
+        text(Text::Handoff) = handoffWords(isLeft());
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
         text(Text::PhotoHint) = driver_.photoTaken() ? "Photo sent to the customer"
                                 : driver_.meeting().isOver() ? "Nobody came. Leave it here and show the bag." : "Show the bag where you left it";
@@ -389,11 +389,8 @@ private:
     }
 
     bool isLeft() const { return !driver_.isHandedOver() && !driver_.isKept(); }
-    static std::string handoffWords(const Drop& drop, bool isLeft) {
-        const Spot spot = drop.note().spot;
-        if (isLeft) return std::string("Leave it ") + spotWords(spot);
-        return spot == Spot::FrontDoor ? "Hand it to the customer" : std::string("Meet them ") + spotWords(spot);
-    }
+    // The two kinds of order there are. The customer's note says which door or corner.
+    static const char* handoffWords(bool isLeft) { return isLeft ? "Leave at door" : "Meet customer"; }
     std::string storeTip() const {
         const Offer& o = driver_.offer();
         const std::string who = o.who().name, window = o.shop().hasWindow() ? " Or use the drive-thru: ask at the speaker." : "";
