@@ -2,8 +2,8 @@
 #include "player.h"
 
 namespace {
-constexpr Chances kNobodyHome{0, 0, 0, 0, 1, 0, 0}, kStillInside{0, 0, 0, 1, 0, 0, 0}, kTwoStops{0, 1, 0, 0, 0, 0, 0}, kAddOn{0, 0, 1, 0, 0, 0, 0},
-    kWritesFirst{0, 0, 0, 0, 0, 1, 0}, kThanksYou{0, 0, 0, 0, 0, 0, 1};
+constexpr Chances kNobodyHome{0, 0, 0, 1, 0, 0, 0}, kTwoStops{0, 1, 0, 0, 0, 0, 0}, kAddOn{0, 0, 1, 0, 0, 0, 0}, kWritesFirst{0, 0, 0, 0, 1, 0, 0},
+    kThanksYou{0, 0, 0, 0, 0, 1, 0}, kMinds{0, 0, 0, 0, 0, 0, 1};
 
 Player atTheDoor(Spot spot, bool inPerson, const Chances& chances) {
     Player p = atTheCounter(spot, inPerson, chances);
@@ -23,20 +23,12 @@ bool isFrom(const std::string& words, const Customer& who, Cue cue) {
 }
 }  // namespace
 
-TEST("a customer who is still inside comes out when they are told") {
-    Player p = atTheDoor(Spot::FrontDoor, kInPerson, kStillInside);
-    const std::string customer = p.driver.offer().who().name;
-    CHECK(!p.driver.isCustomerHere());
-    CHECK(objective(p.driver, p.world) == "Tell " + customer + " in the Hotbox app that you're here");
-    p.pass(60);
-    CHECK(!p.driver.isCustomerHere());
-    p.press(Action::SayHere);
-    CHECK(objective(p.driver, p.world) == "Wait for " + customer);
-    p.pass(6);
-    CHECK(p.saw(Event::CustomerComesOut) && p.saw(Event::CustomerWrote) && p.driver.isCustomerHere());
-    CHECK(objective(p.driver, p.world) == "Hand the order to " + customer);
-    p.world.bag = Bag::Given, p.press(Action::CompleteDelivery);
-    CHECK(p.driver.page() == Page::Paid);
+TEST("who wants to be met is there before the driver") {
+    Player p = atTheCounter(Spot::FrontDoor, kInPerson);
+    p.world.bag = Bag::InHand, p.pass(1);
+    CHECK(p.driver.stage() == Page::ToCustomer && p.driver.isCustomerHere());
+    p.goToTarget(), p.pass(1);
+    CHECK(objective(p.driver, p.world) == "Hand the order to " + std::string(p.driver.offer().who().name));
 }
 
 TEST("nobody at the door: after the wait the order is left there with a photo") {
@@ -248,7 +240,7 @@ TEST("a customer sees on the map that the driver took a wrong turn, and says so 
 }
 
 TEST("who isn't coming to the door doesn't write either") {
-    Player p = atTheCounter(Spot::FrontDoor, kInPerson, {0, 0, 0, 0, 1, 1, 0});
+    Player p = atTheCounter(Spot::FrontDoor, kInPerson, {0, 0, 0, 1, 1, 0, 0});
     p.world.bag = Bag::InHand, p.pass(1), p.world.roadLeft = 100, p.pass(1), p.world.roadLeft = 900, p.pass(400);
     CHECK(p.driver.chat().lines().empty());
 }
@@ -293,4 +285,53 @@ TEST("every voice has fitting words for every occasion") {
         }
     }
     for (const Instruction& note : kInstructions) CHECK(isPlain(note.text) && std::string(note.text).size() <= 56);
+}
+
+namespace {
+// Leaves the order AHEAD metres before the door and ASIDE metres beside it.
+Player leftAt(float ahead, float aside, int deliveriesSoFar) {
+    Player p = atTheDoor(Spot::FrontDoor, kLeaveIt, kMinds);
+    p.driver.record.lifetime = deliveriesSoFar;
+    const Drop& to = p.driver.offer();
+    p.world.bagAt = {to.doorway.x - std::sin(to.facing) * ahead + std::cos(to.facing) * aside, to.doorway.y + std::cos(to.facing) * ahead + std::sin(to.facing) * aside, to.doorway.z};
+    p.world.bag = Bag::AtDoor;
+    return p;
+}
+void complete(Player& p) { p.press(Action::TakePhoto), p.press(Action::CompleteDelivery), p.pass(10); }
+bool isOneOf(const auto& reviews, const std::string& words) {
+    return std::any_of(std::begin(reviews), std::end(reviews), [&](const char* review) { return words == std::string("\"") + review + "\""; });
+}
+}  // namespace
+
+TEST("beside the door is the place to leave an order") {
+    for (const auto& [ahead, aside] : {std::pair{0.f, 1.f}, {0.3f, -0.9f}, {1.4f, 0.f}}) CHECK(leftAt(ahead, aside, 9).driver.placement(leftAt(ahead, aside, 9).world) == Placement::Good);
+    Player p = leftAt(0, 1, 9);
+    complete(p);
+    CHECK(!p.saw(Event::CustomerThanks) && p.driver.receipt().stars >= 4);
+}
+
+TEST("a bag the door hits and a bag far off cost a star and a word") {
+    for (const auto& [ahead, cue] : {std::pair{0.3f, Cue::BagInTheWay}, {5.f, Cue::BagTooFar}}) {
+        Player p = leftAt(ahead, 0, 9);
+        CHECK(objective(p.driver, p.world) == "Take a photo of the order with the Hotbox app");
+        complete(p);
+        CHECK(p.saw(Event::CustomerThanks) && isFrom(p.driver.thanks(), p.driver.offer().who(), cue));
+        CHECK(p.driver.receipt().stars <= 4 && (cue == Cue::BagInTheWay ? isOneOf(kBlockedReviews, p.driver.receipt().review) : isOneOf(kFarReviews, p.driver.receipt().review)));
+    }
+}
+
+TEST("the app tells a new driver where the bag stands badly") {
+    const Player blocks = leftAt(0.3f, 0, 0), far = leftAt(5, 0, Driver::kHintedDeliveries - 1);
+    CHECK(objective(blocks.driver, blocks.world) == "Move the order aside so the door can open");
+    CHECK(objective(far.driver, far.world) == "Bring the order closer to the door");
+}
+
+TEST("a review speaks of what went wrong and of nothing else") {
+    for (int stars = 1; stars <= 5; stars++)
+        for (const auto& [late, damaged] : {std::pair{false, false}, {true, false}, {false, true}, {true, true}}) {
+            const bool canBe = stars == 5 ? !late && !damaged : stars == 4 ? !(late && damaged) : stars == 1 ? late && damaged : late || (damaged && stars == 2);
+            const auto fits = [&, late = late, damaged = damaged](const Review& review) { return review.suits(stars, late, damaged); };
+            CHECK(!canBe || std::any_of(std::begin(kReviews), std::end(kReviews), fits));
+            for (const Review& review : kReviews) CHECK(!fits(review) || ((late || !review.isLate) && (damaged || !review.isDamaged)));
+        }
 }

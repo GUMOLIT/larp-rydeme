@@ -207,7 +207,10 @@ private:
         text(Text::Handoff) = handoffWords(isLeft());
         text(Text::Note) = std::string("\"") + o.note().text + "\"";
         text(Text::PhotoHint) = driver_.photoTaken() ? "Photo sent to the customer"
-                                : driver_.meeting().isOver() ? "Nobody came. Leave it here and show the bag." : "Show the bag where you left it";
+                                : driver_.meeting().isOver() ? "Nobody came. Leave it here and show the bag."
+                                : driver_.hinted(world_) == Placement::InTheWay ? "The bag blocks the door"
+                                : driver_.hinted(world_) == Placement::TooFar   ? "The bag is too far from the door"
+                                                                               : "Show the bag where you left it";
 
         const double left = driver_.secondsUntilLate(world_);
         text(Text::Deadline) = (left >= 0 ? "Deliver by " : "Late, due ") + clock(around_.dueMinute);
@@ -246,7 +249,7 @@ private:
         else if (isWaiting) say("Waiting for " + customer, "If nobody comes, support sorts it out with you.");
         else if (!m.isHere()) say("Nobody here yet", "Tell " + customer + " that you're here.");
         else if (world_.bag == Bag::Given) say("Order handed over", "Complete the delivery.");
-        else say(customer + (m.isLate() ? " is coming out" : " is waiting"), "Hand them the order.");
+        else say(customer + " is waiting", "Hand them the order.");
     }
 
     void chat() {

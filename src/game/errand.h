@@ -58,6 +58,8 @@ public:
 
     void staffSay(Ped player, uint32_t occasion) const { staff_.say(player, occasion); }
 
+    hotbox::Point bagAt() const { return point(bag_.at()); }
+
     // Without an order: the way to a place, until the driver is there.
     void leadTo(hotbox::Point place) { route_.begin(vec(place)), leadsTo_ = place; }
 
@@ -71,8 +73,7 @@ private:
     static constexpr float kLookFrom = 140;     // the ground this near is loaded
     static constexpr float kMayMove = 45;       // a better place on a corner is at most this far from the one on the map
     static constexpr float kDoorstep = 2.5f;    // a front door stays where it is
-    static constexpr float kAtDoor = 4;
-    static constexpr float kCustomerFrom = 70;
+    static constexpr float kCustomerFrom = kLookFrom, kSeen = 45, kStillComes = 20;
     static constexpr float kSeesCounter = 12, kAcrossCounter = 3.4f;
     static constexpr double kSearchSeconds = 8;
     static constexpr float kLeftBehind = 12, kThere = 40;
@@ -230,7 +231,7 @@ private:
 
     bool isAtDoor(const hotbox::Driver& driver) const {
         const Vector3 at = bag_.at();
-        return flatDistance(point(at), driver.offer().door) < kAtDoor && std::fabs(at.z - driver.offer().door.z) < 2.5f;
+        return flatDistance(point(at), driver.offer().doorway) < hotbox::kLeftAtDoor && std::fabs(at.z - driver.offer().door.z) < 2.5f;
     }
 
     // An order left on the way is the next place to go to.
@@ -243,13 +244,18 @@ private:
         if (wishes_.guide) route_.begin(to);
     }
 
+    // Nobody sees the customer appear: they stand there from afar. After a jump close to the door they come unseen, or late.
+    static bool mayAppear(hotbox::Point door, const hotbox::World& world) {
+        const float away = flatDistance(world.player, door);
+        return away < kCustomerFrom && (away > kSeen || away < kStillComes || !CAM::IS_SPHERE_VISIBLE(vec(door), 1.5f));
+    }
+
     void meet(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {
         if (!wishes_.customers || !placed_ || !driver.isCustomerHere()) return give_.hide();
-        const bool isLate = driver.meeting().isLate();
-        if (flatDistance(world.player, driver.offer().door) < kCustomerFrom) customer_.come(driver.offer(), vec(driver.offer().door), isLate, world.seconds);
+        if (mayAppear(driver.offer().door, world)) customer_.come(driver.offer(), vec(driver.offer().door));
         const bool canGive = world.bag == hotbox::Bag::InHand && world.onFoot && driver.stage() == hotbox::Page::AtCustomer;
         if (give_.offer(customer_.ped(), canGive && customer_.isWithReachOf(player))) bag_.giveToCustomer(customer_.ped()), customer_.take(player, world.seconds <= driver.dueAt() && !driver.isRuined());
-        else customer_.lookOutFor(player, vec(driver.offer().door), world.seconds);
+        else customer_.lookOutFor(player, world.seconds);
     }
 
     void greetNeighbours(const hotbox::Driver& driver, const hotbox::World& world, Ped player) {

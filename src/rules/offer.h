@@ -58,12 +58,13 @@ inline bool isAtHotspot(Point player, int hour) {
 }
 
 // Whether who wants the order handed to them is waiting for it. Away: they don't come and don't answer.
-enum class Presence { AtTheDoor, Inside, Away };
+enum class Presence { AtTheDoor, Away };
 
 // One customer's part of an order.
 struct Drop {
     int customer = 0, instruction = 0;
     Point door;
+    Point doorway;             // as the map has it; DOOR moves to where a person can stand
     float facing = 0;          // the way the customer looks when they stand at the door
     int houseNumber = 0;
     std::vector<int> dishes;
@@ -118,9 +119,10 @@ struct Chances {
     double lateTip = 0.12;
     double twoStops = 0.15;   // the kitchen has a second order for the same direction
     double addOn = 0.35;      // another order comes while the driver is on the way to a customer
-    double inside = 0.15, away = 0.1;  // of the orders that are handed over
+    double away = 0.1;        // of the orders that are handed over
     double firstText = 0.5;   // the customer writes before the food is picked up
     double thanks = 0.6;      // they write after an order was left at the door
+    double complaint = 0.66;  // they mind that it was left in the way or too far off
 };
 inline constexpr Chances kNothingUnusual{0, 0, 0, 0, 0, 0, 0};
 
@@ -166,15 +168,13 @@ inline constexpr float kNearestNext = 60, kFarthestNext = 1200;  // from one doo
 inline Drop makeDrop(Random& random, const Address& place, int instruction, const Chances& chances) {
     Drop drop;
     drop.instruction = instruction;
-    drop.door = place.at, drop.facing = place.facing;
+    drop.door = drop.doorway = place.at, drop.facing = place.facing;
     drop.houseNumber = houseNumber(drop.door);
     drop.customer = random.below(kCustomerCount);
     for (int left = random.between(1, 4), dish = random.below(kDishesPerMenu); left > 0; left--, dish = (dish + 1) % kDishesPerMenu)
         drop.dishes.push_back(dish);
     drop.tip = rollTip(random);
-    if (!drop.note().inPerson) return drop;
-    if (random.chance(chances.away)) drop.presence = Presence::Away;
-    else if (random.chance(chances.inside)) drop.presence = Presence::Inside;
+    if (drop.note().inPerson && random.chance(chances.away)) drop.presence = Presence::Away;
     return drop;
 }
 

@@ -20,6 +20,8 @@ inline std::string objectiveAtCustomer(const Driver& driver, const World& world)
     if (driver.photoTaken()) return "Complete the delivery on your phone";
     if (world.bag == Bag::InHand) return "Put the order down " + place;
     if (world.bag == Bag::OnGround) return "Pick up the order and leave it " + place;
+    if (driver.hinted(world) == Placement::InTheWay) return "Move the order aside so the door can open";
+    if (driver.hinted(world) == Placement::TooFar) return "Bring the order closer to the door";
     return "Take a photo of the order with the Hotbox app";
 }
 

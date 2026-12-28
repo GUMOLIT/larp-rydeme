@@ -8,6 +8,7 @@
 #include "chat.h"
 #include "meeting.h"
 #include "offer.h"
+#include "placement.h"
 #include "record.h"
 #include "steps.h"
 
@@ -19,6 +20,7 @@ public:
     static constexpr float kStoreReach = 45, kDoorReach = 30;
     static constexpr float kMarkerReach = 9;  // who stands on the marker has arrived
     static constexpr int kFastPayFee = 199;
+    static constexpr int kHintedDeliveries = 5;
     static constexpr double kPaidHour = 1200;  // seconds of play that Earn by Time pays as an hour
     static constexpr double kPatience = 45;    // that a customer has when they hear that the kitchen is slow
     static constexpr double kRuined = 0.4;     // food in a condition below this is no use to anyone
@@ -56,6 +58,11 @@ public:
     bool mustAsk(const World& world) const { return stage_ == Page::AtStore && !asked_ && (offer_.askStaff || usesDriveThrough(world)); }
     bool isBroughtToWindow(const World& world) const { return stage_ == Page::AtStore && ready_ && asked_ && usesDriveThrough(world); }
     bool photoTaken() const { return photo_; }
+    Placement placement(const World& world) const {
+        return isHandedOver() || world.bag != Bag::AtDoor ? Placement::Good : placementOf(world.bagAt, offer_.doorway, offer_.facing);
+    }
+    // The app tells a new driver that the bag stands badly. Later they hear it from the customer.
+    Placement hinted(const World& world) const { return record.lifetime < kHintedDeliveries ? placement(world) : Placement::Good; }
     // To the customer's hands, unless they never came for it.
     bool isHandedOver() const { return offer_.note().inPerson && !meeting_.isOver(); }
     // Nobody came to the corner, where food can't be left: support pays, and the driver keeps it.
@@ -328,6 +335,7 @@ private:
 
     std::string writes(Cue cue) { return offer_.who().name + (": " + lineOf(offer_.who().voice, cue, random_)); }
     Cue cueForThanks(bool isOnTime) const { return isRuined() ? Cue::ThanksRuined : isOnTime ? Cue::ThanksGood : Cue::ThanksLate; }
+    static Cue cueFor(Placement place) { return place == Placement::InTheWay ? Cue::BagInTheWay : Cue::BagTooFar; }
     void sendThanks(const World& world) {
         if (!thanks_.at || world.seconds < thanks_.at) return;
         thanks_.at = 0;
@@ -443,11 +451,7 @@ private:
     }
 
     void meet(const World& world) {
-        switch (meeting_.step(world.seconds)) {
-            case Meeting::News::ComesOut: return tell(Event::CustomerComesOut);
-            case Meeting::News::NeverCame: return tell(Event::CustomerNeverCame);
-            case Meeting::News::None: return;
-        }
+        if (meeting_.runsOut(world.seconds)) tell(Event::CustomerNeverCame);
     }
 
     void deliver(const World& world) {
@@ -472,7 +476,10 @@ private:
 
     void finishDrop(const World& world) {
         const bool isOnTime = world.seconds <= dueAt_;
-        if (!isHandedOver() && offer_.presence != Presence::Away && random_.chance(chances.thanks)) thanks_ = Thanks{writes(cueForThanks(isOnTime)), world.seconds + random_.between(4.0, 9.0)};
+        const bool isLeftForThem = !isHandedOver() && offer_.presence != Presence::Away;
+        const Placement place = placement(world);
+        const bool complains = isLeftForThem && place != Placement::Good && random_.chance(chances.complaint);
+        if (complains || (isLeftForThem && random_.chance(chances.thanks))) thanks_ = Thanks{writes(complains && !isRuined() ? cueFor(place) : cueForThanks(isOnTime)), world.seconds + random_.between(4.0, 9.0)};
         receipt_.tip += offer_.tip;
         receipt_.drops++;
         receipt_.onTime = receipt_.onTime && isOnTime;
@@ -485,9 +492,9 @@ private:
             receipt_.review = "Nobody came. Support paid you, and the food is yours.";
             return;
         }
-        const int stars = starsFor(world.seconds - dueAt_);
+        const int stars = std::max(1, starsFor(world.seconds - dueAt_) - complains);
         receipt_.stars = std::min(receipt_.stars, stars);
-        receipt_.review = std::string("\"") + kReviews[stars - 1][random_.below(kReviewsPerStar)] + "\"";
+        receipt_.review = std::string("\"") + (complains && !isDamaged() ? reviewOf(place) : reviewFor(stars, !isOnTime)) + "\"";
         record.ratings.add(stars);
         if (random_.chance(chances.lateTip)) lateTips_.push_back({offer_.who().name, random_.between(4, 24) * 25, world.seconds + random_.between(60.0, 200.0)});
     }
@@ -518,10 +525,23 @@ private:
         if (secondsLate > 0) stars--;
         if (secondsLate > 60) stars--;
         if (secondsLate > 180) stars--;
-        if (condition_ < 0.8) stars--;
+        if (isDamaged()) stars--;
         if (condition_ < kRuined) stars -= 2;
         if (stars == 5 && random_.chance(0.08)) stars--;  // some people never give five
         return std::clamp(stars, 1, 5);
+    }
+
+    bool isDamaged() const { return condition_ < 0.8; }
+
+    const char* reviewOf(Placement place) {
+        const auto& reviews = place == Placement::InTheWay ? kBlockedReviews : kFarReviews;
+        return reviews[random_.below(static_cast<int>(std::size(reviews)))];
+    }
+    const char* reviewFor(int stars, bool isLate) {
+        std::vector<const char*> fitting;
+        for (const Review& review : kReviews)
+            if (review.suits(stars, isLate, isDamaged())) fitting.push_back(review.words);
+        return fitting.empty() ? "Thanks." : fitting[static_cast<size_t>(random_.below(static_cast<int>(fitting.size())))];
     }
 
     // Food that is ruined is nobody's order any more: support cancels it, pays the way and leaves the rate alone.

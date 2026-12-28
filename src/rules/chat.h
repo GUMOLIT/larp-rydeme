@@ -69,8 +69,7 @@ private:
             case Topic::WhichDoor: return who.onCorner() ? Cue::Corner : who.note().spot == Spot::BackDoor ? Cue::BackDoor : Cue::FrontDoor;
             default: break;
         }
-        if (!who.note().inPerson) return Cue::HereLeave;
-        return who.presence == Presence::Inside ? Cue::HereComing : Cue::HereWaiting;
+        return who.note().inPerson ? Cue::HereWaiting : Cue::HereLeave;
     }
 
     void add(ChatLine line) {

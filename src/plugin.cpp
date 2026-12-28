@@ -54,6 +54,7 @@ public:
         for (const phone::Message& message : phone_watch::take()) listener_.hear(message, now_);
         for (const phone::Press press : listener_.takePresses()) answer(press);
         world_.bag = errand_.lookAtBag(driver_, world_, player_);
+        if (world_.bag == hotbox::Bag::AtDoor) world_.bagAt = errand_.bagAt();
         driver_.tick(world_);
         errand_.follow(driver_, world_, player_);
         if (driver_.hasFood()) driver_.shake(jolts_.feel(ride()));
@@ -229,7 +230,6 @@ private:
             case Event::Delivered:
             case Event::ReachedDoor:
             case Event::Unassigned:
-            case Event::CustomerComesOut:
             case Event::NextOrderBegan:
             case Event::WentOffline: break;
         }
