@@ -13,7 +13,7 @@ struct Player {
     World world;
     std::vector<Event> seen;
 
-    explicit Player(uint64_t seed = 7) : driver(seed) { world.player = kPolloDiablo; }
+    explicit Player(uint64_t seed = 7) : driver(seed) { world.player = kPolloDiablo, driver.chances = kNothingUnusual; }
     void press(Action a) { driver.press(a, world), collect(); }
     void pass(double seconds) {
         for (double end = world.seconds + seconds; world.seconds < end;) world.seconds += 0.25, driver.tick(world), collect();
@@ -95,13 +95,13 @@ TEST("declining asks first, and the offer keeps running meanwhile") {
     CHECK(p.driver.page() == Page::Looking);
 }
 
-TEST("the second refusal ends Earn by Time") {
+TEST("the second refusal ends Earn by Time, and the shift goes on by offer") {
     Player p;
     p.start(Mode::ByTime), p.waitForOffer(), p.press(Action::Decline), p.press(Action::ReallyDecline);
-    CHECK(p.driver.page() == Page::Looking);
+    CHECK(p.driver.page() == Page::Looking && p.driver.isLastRefusal(p.world));
     p.waitForOffer(), p.press(Action::Decline), p.press(Action::ReallyDecline);
     CHECK(p.saw(Event::RemovedFromByTime));
-    CHECK(p.driver.page() == Page::Ended);
+    CHECK(p.driver.page() == Page::Looking && p.driver.mode() == Mode::ByOffer && !p.driver.isLastRefusal(p.world));
 }
 
 TEST("Earn by Time forgives a refusal after an hour of work") {
@@ -242,6 +242,68 @@ TEST("rates count the last hundred") {
     for (int i = 0; i < 100; i++) rate.add(0);
     for (int i = 0; i < 50; i++) rate.add(1);
     CHECK(rate.count() == 100 && rate.percent() == 50);
+}
+
+TEST("Earn by Time adds the peak pay of the hour to its rate") {
+    const auto receiptAt = [](int hour) {
+        Player p;
+        p.world.hour = hour;
+        p.start(Mode::ByTime), p.waitForOffer(), p.pickUp(), p.pass(100), p.handOver();
+        CHECK(p.driver.page() == Page::Paid);
+        return p.driver.receipt();
+    };
+    const Receipt quiet = receiptAt(3), dinner = receiptAt(18);
+    CHECK(quiet.peakPay == 0 && quiet.basePay == timePay(kHourlyCents, quiet.minutes));
+    CHECK(dinner.peakPay == timePay(250, dinner.minutes) && dinner.peakPay > 0);
+}
+
+TEST("a tip can still grow after the delivery") {
+    Player p;
+    p.driver.chances.lateTip = 1;
+    p.start(), p.waitForOffer(), p.pickUp(), p.handOver();
+    const int64_t before = p.driver.record.balance;
+    p.pass(210);
+    CHECK(p.saw(Event::TipAdded) && p.driver.lastTip().cents >= 100);
+    CHECK(p.driver.record.balance == before + p.driver.lastTip().cents && p.driver.shift().earned == p.driver.record.balance);
+}
+
+TEST("the last days are kept with their work, seven at most") {
+    Player p;
+    for (int day = 1; day <= 9; day++) {
+        p.world.day = day, p.world.weekday = day % 7;
+        p.start(), p.waitForOffer(), p.pickUp(), p.handOver(), p.press(Action::GoOffline), p.press(Action::CloseSummary);
+    }
+    const std::vector<Workday>& days = p.driver.record.days;
+    CHECK(days.size() == Record::kDaysKept && days.front().day == 3 && days.back().day == 9 && days.back().weekday == 2);
+    for (const Workday& day : days) CHECK(day.deliveries == 1 && day.earned > 0 && day.activeSeconds > 0 && day.onlineSeconds > day.activeSeconds);
+    Record back;
+    CHECK(load(save(p.driver.record), back) && back.days.size() == days.size() && back.days.back().earned == days.back().earned);
+}
+
+TEST("the reminder speaks up as the rush begins, to who isn't working") {
+    Player p;
+    p.world.hour = 10, p.pass(1), p.world.hour = 11, p.pass(1);
+    CHECK(!p.saw(Event::RushBegan));
+    p.press(Action::RemindOfRush), p.world.hour = 15, p.pass(1), p.world.hour = 17, p.pass(1);
+    CHECK(std::count(p.seen.begin(), p.seen.end(), Event::RushBegan) == 1);
+    p.world.hour = 22, p.pass(1), p.start(), p.world.hour = 11, p.pass(1);
+    CHECK(std::count(p.seen.begin(), p.seen.end(), Event::RushBegan) == 1);
+}
+
+TEST("a high level brings better offers") {
+    const auto average = [](Tier tier) {
+        Random random(5);
+        double sum = 0;
+        int priority = 0;
+        for (int i = 0; i < 2000; i++) {
+            Offer offer;
+            CHECK(makeOfferFor(tier, random, kPolloDiablo, 12, Mode::ByOffer, offer));
+            sum += offer.total() / (offer.miles + 1.0), priority += offer.isPriority;
+        }
+        CHECK((priority > 0) == (tier != Tier::Plain));
+        return sum / 2000;
+    };
+    CHECK(average(Tier::RedHot) > average(Tier::Plain) * 1.1);
 }
 
 TEST("levels follow the rates") {

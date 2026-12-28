@@ -96,7 +96,7 @@ private:
         around_.minute = CLOCK::GET_CLOCK_MINUTES();
         if (now_ >= nextSlowLook_) {
             nextSlowLook_ = now_ + 1;
-            world_.day = today();
+            world_.day = today(), world_.weekday = CLOCK::GET_CLOCK_DAY_OF_WEEK();
             around_.streetHere = street::nameNear(world_.player);
         }
         return true;
@@ -181,7 +181,11 @@ private:
             case Event::HandBagFirst: Buzz::hint("Hand the order to the customer first."); break;
             case Event::NothingToPayOut: Buzz::hint("There is nothing to cash out yet."); break;
             case Event::PaidOutToday: buzz_.say("You used Fast Pay today. Try again tomorrow.", now_); break;
-            case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. You are offline.", now_); break;
+            case Event::RemovedFromByTime: buzz_.say("Two declined orders end Earn by Time. You now earn by offer.", now_); break;
+            case Event::TipAdded: buzz_.say(driver_.lastTip().from + " added " + hotbox::dollars(driver_.lastTip().cents) + " to their tip.", now_); break;
+            case Event::RushBegan:
+                buzz_.say("It's getting busy. Every delivery pays " + hotbox::dollars(hotbox::peakPayCents(world_.hour)) + " extra right now.", now_);
+                break;
             case Event::NoStoresNear: buzz_.say("No restaurants nearby. Drive towards town.", now_); break;
             case Event::PhotoTaken:
                 if (!looking) buzz_.say("Photo sent. Complete the delivery in Hotbox.", now_);

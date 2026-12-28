@@ -57,10 +57,11 @@ def divider(y):
     return rect(MARGIN, y, INNER, 3, LINE)
 
 
-def money_row(y, words, slot, bold=False):
+def money_row(y, words, slot, bold=False, words_slot=None):
+    split = 540 if words_slot else 460
     return [
-        text(MARGIN + 28, y, 460, words, bold=bold, color=INK if bold else SOFT),
-        text(MARGIN + 480, y, INNER - 508, slot=slot, bold=bold, align="RIGHT"),
+        text(MARGIN + 28, y, split, words, slot=words_slot, bold=bold, color=INK if bold else SOFT),
+        text(MARGIN + split + 20, y, INNER - split - 48, slot=slot, bold=bold, align="RIGHT"),
     ]
 
 

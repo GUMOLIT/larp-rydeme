@@ -7,6 +7,7 @@
 
 #include "catalog.h"
 #include "random.h"
+#include "record.h"
 
 namespace hotbox {
 
@@ -39,6 +40,8 @@ struct Offer {
     std::vector<int> dishes;
     float miles = 0;           // from the driver by the store to the customer
     int basePay = 0, peakPay = 0, tip = 0;  // cents
+    int hourly = 0, hourlyPeak = 0;         // cents, for who earns by time
+    bool isPriority = false;                // the better of two, for a driver of a high level
     int minutes = 0;           // the app's estimate
     double secondsAllowed = 0; // until the customer calls it late
 
@@ -58,6 +61,12 @@ inline constexpr float kNearestDoor = 250, kFarthestDoor = 3000;
 
 inline constexpr double kStaffKeepIt = 0.5;
 
+// How often something out of the ordinary happens.
+struct Chances {
+    double lateTip = 0.12;
+};
+inline constexpr Chances kNothingUnusual{0};
+
 inline int distancePay(float miles) { return 225 + static_cast<int>(std::lround(miles * 95)); }
 
 inline int rollTip(Random& random) {
@@ -67,7 +76,7 @@ inline int rollTip(Random& random) {
 }
 
 inline constexpr int kHourlyCents = 1450;
-inline int timePay(int minutes) { return kHourlyCents * minutes / 60; }
+inline int timePay(int hourly, int minutes) { return hourly * minutes / 60; }
 
 inline std::vector<int> storesNear(Point player) {
     std::vector<int> stores;
@@ -119,11 +128,23 @@ inline bool makeOffer(Random& random, Point player, int hour, Mode mode, Offer& 
         offer.dishes.push_back(dish);
     offer.miles = streetMiles(player, offer.store) + streetMiles(offer.store, offer.door);
     offer.minutes = 8 + static_cast<int>(std::lround(offer.miles * 4));
-    offer.basePay = mode == Mode::ByTime ? timePay(offer.minutes) : distancePay(offer.miles);
-    offer.peakPay = mode == Mode::ByTime ? 0 : peakPayCents(hour);
+    if (mode == Mode::ByTime) offer.hourly = kHourlyCents, offer.hourlyPeak = peakPayCents(hour);
+    offer.basePay = mode == Mode::ByTime ? timePay(offer.hourly, offer.minutes) : distancePay(offer.miles);
+    offer.peakPay = mode == Mode::ByTime ? timePay(offer.hourlyPeak, offer.minutes) : peakPayCents(hour);
     offer.tip = rollTip(random);
     offer.secondsAllowed = 90 + offer.miles * 110;
     out = offer;
+    return true;
+}
+
+// A driver of a high level sometimes gets the better of two offers.
+inline bool makeOfferFor(Tier tier, Random& random, Point player, int hour, Mode mode, Offer& out) {
+    if (!makeOffer(random, player, hour, mode, out)) return false;
+    Offer other;
+    if (!random.chance(priorityOf(tier)) || !makeOffer(random, player, hour, mode, other)) return true;
+    const auto worth = [](const Offer& offer) { return static_cast<float>(offer.total()) / (offer.miles + 1); };
+    if (worth(other) > worth(out)) out = other;
+    out.isPriority = true;
     return true;
 }
 

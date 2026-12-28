@@ -11,19 +11,19 @@ namespace hotbox {
 
 enum class Page {
     Home, ChooseMode, Looking, Paused, Offer, ConfirmDecline, ToStore, AtStore, ToCustomer, AtCustomer, ConfirmUnassign,
-    Paid, Ended, Earnings, Ratings,
+    Paid, Ended, Earnings, Ratings, History,
 };
 
 enum class Action {
     GoOnline, ByOffer, ByTime, OpenEarnings, OpenRatings, Accept, Decline, KeepOffer, ReallyDecline, Directions, ArrivedAtStore, AskStaff,
     ConfirmPickup, ArrivedAtCustomer, TakePhoto, CompleteDelivery, Unassign, KeepOrder, ReallyUnassign, KeepDriving, Pause,
-    Resume, GoOffline, FastPay, CloseSummary, Back,
+    Resume, GoOffline, FastPay, CloseSummary, OpenHistory, RemindOfRush, Back,
 };
 
 enum class Event {
     WentOnline, OfferArrived, OfferExpired, OfferDeclined, OfferAccepted, OrderReady, StaffTookName, StaffBringIt, PickedUp, ReachedDoor, PhotoTaken,
     Delivered, Unassigned, Deposited, TooFar, NotOnFoot, StillCooking, PhotoFirst, TakeBagFirst, AskStaffFirst, PutBagDownFirst, HandBagFirst,
-    NothingToPayOut, PaidOutToday, RemovedFromByTime,
+    NothingToPayOut, PaidOutToday, RemovedFromByTime, TipAdded, RushBegan,
     WentOffline, NoStoresNear,
 };
 
@@ -33,7 +33,7 @@ enum class Bag { Unknown, Waiting, InHand, InTrunk, OnGround, AtDoor, Given };
 struct World {
     double seconds = 0;  // of play, not of the game's clock
     int hour = 12;
-    int day = 0;
+    int day = 0, weekday = 0;
     Point player;
     bool onFoot = true;
     bool inCar = false;  // and so welcome at a drive-through
@@ -43,13 +43,21 @@ struct World {
 struct Shift {
     int offers = 0, accepted = 0, delivered = 0;
     int64_t earned = 0;
-    double startedAt = 0;
+    double startedAt = 0, activeSeconds = 0;
+};
+
+// What a customer added after the delivery.
+struct LateTip {
+    std::string from;
+    int cents = 0;
+    double at = 0;
 };
 
 struct Receipt {
     int basePay = 0, peakPay = 0, tip = 0;
     int stars = 5;
     bool onTime = true;
+    int minutes = 0;  // that were paid, for who earns by time
     std::string review;
     int total() const { return basePay + peakPay + tip; }
 };
@@ -66,6 +74,7 @@ public:
 
     Record record;
     double waitFactor = 1;  // of the time between offers
+    Chances chances;
 
     Page page() const { return overlay_ != kNoOverlay ? static_cast<Page>(overlay_) : stage_; }
     // Where the order is, whatever question a page asks on top of it.
@@ -90,6 +99,11 @@ public:
     bool isHandedOver() const { return offer_.note().inPerson; }
     double condition() const { return condition_; }
     int64_t deposited() const { return deposited_; }
+    const LateTip& lastTip() const { return lastTip_; }
+    // The next refusal would be one too many for Earn by Time.
+    bool isLastRefusal(const World& world) const {
+        return mode_ == Mode::ByTime && declinedAt_ && world.seconds - *declinedAt_ < kPaidHour;
+    }
 
     double offerSecondsLeft(const World& world) const { return std::max(0.0, offerEnds_ - world.seconds); }
     double secondsUntilLate(const World& world) const { return dueAt_ - world.seconds; }
@@ -112,7 +126,9 @@ public:
     }
 
     void tick(const World& world) {
-        record.startOfDay(world.day);
+        record.startOfDay(world.day, world.weekday);
+        addLateTips(world);
+        lookOutForRush(world);
         if (stage_ == Page::Looking && world.seconds >= nextOfferAt_) receiveOffer(world);
         else if (stage_ == Page::Offer && world.seconds >= offerEnds_) refuse(world, Event::OfferExpired);
         else if (stage_ == Page::AtStore && !ready_ && world.seconds >= readyAt_) finishCooking();
@@ -157,8 +173,10 @@ public:
             case Action::Resume:
                 if (stage_ == Page::Paused) look(world);
                 break;
-            case Action::GoOffline: end(); break;
+            case Action::GoOffline: end(world); break;
             case Action::FastPay: fastPay(world); break;
+            case Action::OpenHistory: overlay(Page::History, page() == Page::Earnings); break;
+            case Action::RemindOfRush: record.remindOfRush = !record.remindOfRush; break;
             case Action::CloseSummary:
                 if (stage_ == Page::Ended) stage_ = Page::Home;
                 break;
@@ -192,7 +210,8 @@ private:
         if (allowed) overlay_ = static_cast<int>(page);
     }
     void back() {
-        if (overlay_ != kNoOverlay) overlay_ = kNoOverlay;
+        if (page() == Page::History) overlay_ = static_cast<int>(Page::Earnings);
+        else if (overlay_ != kNoOverlay) overlay_ = kNoOverlay;
         else if (stage_ == Page::ChooseMode || stage_ == Page::Ended) stage_ = Page::Home;
     }
 
@@ -213,7 +232,7 @@ private:
     }
 
     void receiveOffer(const World& world) {
-        if (!makeOffer(random_, world.player, world.hour, mode_, offer_)) {
+        if (!makeOfferFor(record.tier(), random_, world.player, world.hour, mode_, offer_)) {
             if (!warnedNoStores_) tell(Event::NoStoresNear);
             warnedNoStores_ = true;
             look(world);
@@ -247,16 +266,27 @@ private:
         countDecline(world);
     }
 
-    // Earn by Time allows one refusal an hour; the second one ends the mode, and with it the shift.
+    // Earn by Time allows one refusal an hour. After the second one the shift goes on by offer.
     void countDecline(const World& world) {
-        const bool isSecond = declinedAt_ && world.seconds - *declinedAt_ < kPaidHour;
+        if (isLastRefusal(world)) mode_ = Mode::ByOffer, tell(Event::RemovedFromByTime);
         declinedAt_ = world.seconds;
-        if (mode_ == Mode::ByTime && isSecond) {
-            tell(Event::RemovedFromByTime);
-            finish();
-        } else {
-            look(world);
-        }
+        look(world);
+    }
+
+    void addLateTips(const World& world) {
+        if (lateTips_.empty() || world.seconds < lateTips_.front().at) return;
+        lastTip_ = lateTips_.front();
+        lateTips_.erase(lateTips_.begin());
+        record.earn(lastTip_.cents);
+        if (online()) shift_.earned += lastTip_.cents;
+        tell(Event::TipAdded);
+    }
+
+    // The reminder is for who isn't at work as the busy hours begin.
+    void lookOutForRush(const World& world) {
+        const bool isRush = demandAt(world.hour) == Demand::VeryBusy, isIdle = !online() || stage_ == Page::Paused;
+        if (record.remindOfRush && isIdle && isRush && !wasRush_) tell(Event::RushBegan);
+        wasRush_ = isRush;
     }
 
     void arriveAtStore(const World& world) {
@@ -301,7 +331,8 @@ private:
         if (!world.onFoot) return tell(Event::NotOnFoot);
         if (!isHandedOver() && !photo_) return tell(Event::PhotoFirst);
         if (isHandedOver() && world.bag != Bag::Unknown && world.bag != Bag::Given) return tell(Event::HandBagFirst);
-        receipt_ = {mode_ == Mode::ByTime ? payForTime(world) : offer_.basePay, offer_.peakPay, offer_.tip, 5, world.seconds <= dueAt_, {}};
+        receipt_ = {offer_.basePay, offer_.peakPay, offer_.tip, 5, world.seconds <= dueAt_, 0, {}};
+        if (offer_.hourly) payForTime(world);
         receipt_.stars = starsFor(world.seconds - dueAt_);
         receipt_.review = kReviews[receipt_.stars - 1][random_.below(3)];
         record.completed.add(1);
@@ -309,6 +340,9 @@ private:
         record.ratings.add(receipt_.stars);
         record.lifetime++;
         record.earn(receipt_.total());
+        record.today().deliveries++;
+        shift_.activeSeconds += world.seconds - acceptedAt_;
+        if (random_.chance(chances.lateTip)) lateTips_.push_back({offer_.who().name, random_.between(4, 24) * 25, world.seconds + random_.between(60.0, 200.0)});
         shift_.delivered++;
         shift_.earned += receipt_.total();
         stage_ = Page::Paid;
@@ -317,9 +351,10 @@ private:
     }
 
     // From accepting to handing over, and at most twice the estimate: a nap on the way is not work.
-    int payForTime(const World& world) const {
+    void payForTime(const World& world) {
         const int minutes = static_cast<int>(std::lround((world.seconds - acceptedAt_) * 60 / kPaidHour));
-        return timePay(std::clamp(minutes, 1, offer_.minutes * 2));
+        receipt_.minutes = std::clamp(minutes, 1, offer_.minutes * 2);
+        receipt_.basePay = timePay(offer_.hourly, receipt_.minutes), receipt_.peakPay = timePay(offer_.hourlyPeak, receipt_.minutes);
     }
 
     int starsFor(double secondsLate) {
@@ -337,17 +372,19 @@ private:
         if (!hasOrder()) return;
         overlay_ = kNoOverlay;
         record.completed.add(0);
+        shift_.activeSeconds += world.seconds - acceptedAt_;
         tell(Event::Unassigned);
         countDecline(world);
     }
 
-    void end() {
-        if (stage_ == Page::Looking || stage_ == Page::Paused || stage_ == Page::Paid) finish();
+    void end(const World& world) {
+        if (stage_ == Page::Looking || stage_ == Page::Paused || stage_ == Page::Paid) finish(world);
     }
 
     // Everything earned goes to the wallet when the driver goes offline, free of charge.
-    void finish() {
+    void finish(const World& world) {
         overlay_ = kNoOverlay;
+        if (shift_.accepted) record.today().onlineSeconds += static_cast<int>(world.seconds - shift_.startedAt), record.today().activeSeconds += static_cast<int>(shift_.activeSeconds);
         stage_ = Page::Ended;
         payOut(0);
         tell(Event::WentOffline);
@@ -377,7 +414,9 @@ private:
     double nextOfferAt_ = 0, offerEnds_ = 0, readyAt_ = 0, dueAt_ = 0, acceptedAt_ = 0, condition_ = 1;
     int64_t deposited_ = 0;
     std::optional<double> declinedAt_;
-    bool ready_ = false, asked_ = false, photo_ = false, warnedNoStores_ = false;
+    std::vector<LateTip> lateTips_;
+    LateTip lastTip_;
+    bool ready_ = false, asked_ = false, photo_ = false, warnedNoStores_ = false, wasRush_ = true;
 };
 
 }  // namespace hotbox

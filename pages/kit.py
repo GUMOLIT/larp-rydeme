@@ -166,12 +166,13 @@ def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None,
     )
 
 
-def meter(x, y, width, height, color, source, color_if=None):
+def meter(x, y, width, height, color, source, color_if=None, when=None):
     """The game's own bar, filled up to SOURCE of WIDTH. A width bound to a rectangle is read only once."""
     return node(
         "Item",
         layout(x, y, width, height),
         links(
+            shown_if(when),
             link("Value", names._use(names.sizes, source)),
             link("FillColor", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
         ),

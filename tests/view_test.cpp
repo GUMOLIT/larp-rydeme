@@ -12,7 +12,7 @@ View look(const Driver& driver, const World& world) {
 struct Walk {
     Driver driver;
     World world;
-    explicit Walk(uint64_t seed) : driver(seed) { world.player = {-1626, -497, 4}, world.hour = 18; }
+    explicit Walk(uint64_t seed) : driver(seed) { world.player = {-1626, -497, 4}, world.hour = 18, driver.chances = kNothingUnusual; }
 
     // Presses the button with this action as a player would: only when the page shows it.
     bool press(Action action) {
@@ -40,7 +40,7 @@ TEST("every page has the buttons its layout has room for") {
             const View v = look(w.driver, w.world);
             CHECK(static_cast<int>(v.buttons.size()) == pages::kButtonsOn[static_cast<int>(v.page)]);
         };
-        fits(), w.press(Action::OpenEarnings), fits(), w.press(Action::Back), w.press(Action::OpenRatings), fits(), w.press(Action::Back);
+        fits(), w.press(Action::OpenEarnings), fits(), w.press(Action::OpenHistory), fits(), w.press(Action::Back), fits(), w.press(Action::Back), w.press(Action::OpenRatings), fits(), w.press(Action::Back);
         CHECK(w.press(Action::GoOnline)), fits();
         CHECK(w.press(Action::ByOffer)), fits();
         CHECK(w.press(Action::Pause)), fits();
@@ -94,7 +94,27 @@ TEST("nothing a page can show is longer than a label holds") {
 TEST("a deadline past midnight reads as the next morning") {
     Walk w(5);
     w.press(Action::GoOnline), w.press(Action::ByOffer), w.pass(200);
-    CHECK(look(w.driver, w.world).text(pages::Text::OfferDeadline).find("AM") != std::string::npos);
+    CHECK(look(w.driver, w.world).text(pages::Text::OfferTrip).find("AM") != std::string::npos);
+}
+
+TEST("the level's hint names the first thing that is missing") {
+    Record record;
+    record.lifetime = 9;
+    CHECK(tierNeeds(record) == "1 more delivery to get a level");
+    record.lifetime = 40;
+    CHECK(record.tier() == Tier::RedHot && tierNeeds(record).find("needs") == std::string::npos);
+    for (int i = 0; i < 100; i++) record.accepted.add(i % 4 != 0);
+    CHECK(record.tier() == Tier::Warm && tierNeeds(record) == "Hot needs 85% acceptance");
+    for (int i = 0; i < 6; i++) record.completed.add(0);
+    CHECK(record.tier() == Tier::Plain && tierNeeds(record) == "Warm needs 95% completion");
+}
+
+TEST("the second refusal of an hour is announced before it is made") {
+    Walk w(4);
+    w.press(Action::GoOnline), w.press(Action::ByTime), w.pass(200), w.press(Action::Decline);
+    CHECK(look(w.driver, w.world).text(pages::Text::DeclineWords).find("second") == std::string::npos);
+    w.press(Action::ReallyDecline), w.pass(200), w.press(Action::Decline);
+    CHECK(look(w.driver, w.world).text(pages::Text::DeclineWords).find("second") != std::string::npos);
 }
 
 int main() { return runTests(); }

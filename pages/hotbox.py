@@ -3,12 +3,13 @@
 from art import *
 
 BUTTONS = 3
+DAYS = 7  # that the record keeps
 BUTTON_HEIGHT, BUTTON_GAP, BUTTON_FLOOR = 112, 20, 60
 
 
 BUTTONS_ON = {
-    "home": 3, "choose_mode": 2, "looking": 3, "paused": 2, "offer": 2, "confirm_decline": 2, "to_store": 2, "at_store": 2,
-    "to_customer": 2, "at_customer": 2, "confirm_unassign": 2, "paid": 2, "ended": 1, "earnings": 2, "ratings": 1, "splash": 1,
+    "home": 3, "choose_mode": 2, "looking": 3, "paused": 3, "offer": 2, "confirm_decline": 2, "to_store": 2, "at_store": 2,
+    "to_customer": 2, "at_customer": 2, "confirm_unassign": 2, "paid": 2, "ended": 2, "earnings": 3, "ratings": 1, "history": 1, "splash": 1,
 }
 
 
@@ -61,7 +62,7 @@ def choose_mode():
     return [
         *paper("Choose how to earn"),
         *option(300, "Earn by Offer", "See what each offer pays, and choose the ones you want.", "by_offer"),
-        *option(660, "Earn by Time", "An hourly rate while you deliver, plus all tips. Decline once at most.", "by_time"),
+        *option(660, "Earn by Time", "An hourly rate while you deliver, plus all tips. One decline an hour.", "by_time"),
     ]
 
 
@@ -90,6 +91,7 @@ def paused():
         *stat(MARGIN, 410, 261, "shift_earned", "This shift"),
         *stat(MARGIN + 261, 410, 261, "shift_deliveries", "Deliveries"),
         *stat(MARGIN + 522, 410, 261, "shift_acceptance", "Accepted"),
+        text(MARGIN, 610, INNER, slot="reminder", size=44, color=SOFT, lines=2),
     ]
 
 
@@ -105,6 +107,8 @@ def offer():
         *pin(628, 186, "D", RED),
         *sheet(top),
         meter(MARGIN, top + 34, INNER, 12, RED, "countdown"),
+        rect(MARGIN + 404, top - 44, 380, 72, INK, 36, when="has_badge"),
+        text(MARGIN + 404, top - 34, 380, slot="offer_badge", size=40, bold=True, color=LIGHT_INK, align="CENTER", when="has_badge"),
         text(MARGIN, top + 62, INNER, slot="offer_pay", size=104, bold=True),
         text(MARGIN, top + 196, INNER, slot="offer_pay_note", size=40, color=SOFT),
         text(MARGIN, top + 254, INNER, slot="offer_trip", size=44, bold=True),
@@ -116,14 +120,13 @@ def offer():
         rect(MARGIN + 4, top + 502, 28, 28, RED),
         text(MARGIN + 60, top + 486, INNER - 60, "Customer dropoff", size=48, bold=True),
         text(MARGIN + 60, top + 550, INNER - 60, slot="offer_dropoff", size=40, color=SOFT),
-        text(MARGIN, top + 634, INNER, slot="offer_deadline", size=40, color=SOFT),
     ]
 
 
 def confirm(title, words, slot):
     return [
         *paper(title),
-        text(MARGIN, 210, INNER, words, size=44, color=SOFT, lines=4),
+        text(MARGIN, 210, INNER, slot=words, size=44, color=SOFT, lines=4),
         card(560, 200),
         text(MARGIN, 584, INNER, slot=slot, size=72, bold=True, align="CENTER"),
         text(MARGIN, 682, INNER, "after this", size=36, color=SOFT, align="CENTER"),
@@ -133,7 +136,7 @@ def confirm(title, words, slot):
 def confirm_decline():
     return confirm(
         "Decline this offer?",
-        "Your acceptance rate counts your last 100 offers. The offer keeps running while you think.",
+        "decline_words",
         "acceptance_after",
     )
 
@@ -219,7 +222,7 @@ def at_customer():
 def confirm_unassign():
     return confirm(
         "Unassign this order?",
-        "Your completion rate counts the last 100 orders you accepted. Hotbox drivers must stay at 90% or more.",
+        "unassign_words",
         "completion_after",
     )
 
@@ -231,8 +234,8 @@ def paid():
         text(MARGIN, 110, INNER, "Delivery complete!", size=60, bold=True, color=LIGHT_INK, align="CENTER"),
         text(MARGIN, 210, INNER, slot="paid_total", size=156, bold=True, color=LIGHT_INK, align="CENTER"),
         text(MARGIN, 430, INNER, slot="paid_time", size=44, color=LIGHT_INK, align="CENTER"),
-        *money_row(600, "Base pay", "paid_base"),
-        *money_row(672, "Peak pay", "paid_peak"),
+        *money_row(600, None, "paid_base", words_slot="paid_base_words"),
+        *money_row(672, None, "paid_peak", words_slot="paid_peak_words"),
         *money_row(744, "Customer tip", "paid_tip"),
         divider(824),
         text(MARGIN, 854, INNER, slot="stars", size=64, bold=True, align="CENTER"),
@@ -246,12 +249,14 @@ def ended():
         *paper("Shift summary"),
         text(MARGIN, 220, INNER, slot="shift_earned", size=156, bold=True, align="CENTER"),
         text(MARGIN, 420, INNER, "earned this shift", size=44, color=SOFT, align="CENTER"),
-        card(540, 300),
-        *money_row(570, "Time online", "shift_time"),
-        *money_row(660, "Deliveries", "shift_deliveries"),
-        *money_row(750, "Accepted", "shift_acceptance"),
+        card(530, 330),
+        *money_row(550, "Time online", "shift_time"),
+        *money_row(626, "Active time", "shift_active"),
+        *money_row(702, "Deliveries", "shift_deliveries"),
+        *money_row(778, "Accepted", "shift_acceptance"),
         rect(MARGIN, 890, INNER, 200, PAPER, 20),
         text(MARGIN + 28, 914, INNER - 56, slot="deposit", size=44, lines=3),
+        text(MARGIN, 1120, INNER, slot="reminder", size=40, color=SOFT, lines=2),
     ]
 
 
@@ -264,9 +269,9 @@ def earnings():
         *money_row(520, "Balance", "balance", bold=True),
         *money_row(620, "All time", "all_time"),
         *money_row(720, "Lifetime deliveries", "lifetime"),
-        rect(MARGIN, 870, INNER, 260, PAPER, 20),
-        text(MARGIN + 28, 892, INNER - 56, "Fast Pay", size=48, bold=True),
-        text(MARGIN + 28, 960, INNER - 56, slot="fast_pay", size=40, color=SOFT, lines=3),
+        rect(MARGIN, 846, INNER, 244, PAPER, 20),
+        text(MARGIN + 28, 862, INNER - 56, "Fast Pay", size=48, bold=True),
+        text(MARGIN + 28, 926, INNER - 56, slot="fast_pay", size=40, color=SOFT, lines=3),
     ]
 
 
@@ -295,6 +300,23 @@ def ratings():
     ]
 
 
+def history():
+    rows = []
+    for i in range(DAYS):
+        y, when = 210 + i * 130, f"day_{i}_shown"
+        rows += [
+            text(MARGIN, y, 200, slot=f"day_{i}", size=44, bold=True, when=when),
+            text(MARGIN + 210, y + 4, 360, slot=f"day_{i}_work", size=36, color=SOFT, when=when),
+            text(MARGIN + 570, y, INNER - 570, slot=f"day_{i}_pay", size=44, bold=True, align="RIGHT", when=when),
+            meter(MARGIN, y + 66, INNER, 16, RED, f"day_{i}_bar", when=when),
+        ]
+    return [
+        *paper("Last days"),
+        *rows,
+        text(MARGIN, 1150, INNER, slot="last_tip", size=44, color=SOFT, lines=2),
+    ]
+
+
 def splash():
     return [
         rect(0, 0, WIDTH, HEIGHT, RED),
@@ -306,7 +328,7 @@ def splash():
 
 PAGES = [
     home, choose_mode, looking, paused, offer, confirm_decline, to_store, at_store, to_customer, at_customer,
-    confirm_unassign, paid, ended, earnings, ratings, splash,
+    confirm_unassign, paid, ended, earnings, ratings, history, splash,
 ]
 
 

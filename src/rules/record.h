@@ -30,28 +30,57 @@ private:
 
 enum class Tier { Plain, Warm, Hot, RedHot };
 
+// New York's published levels, in percent.
+struct Level {
+    Tier tier;
+    const char* name;
+    int acceptance, completion, onTime;
+};
+inline constexpr Level kLevels[] = {{Tier::Warm, "Warm", 65, 95, 75}, {Tier::Hot, "Hot", 85, 95, 80}, {Tier::RedHot, "Red Hot", 85, 97, 85}};
+inline constexpr int kDeliveriesToALevel = 10;
+
+inline double priorityOf(Tier tier) { return tier == Tier::RedHot ? 0.6 : tier == Tier::Hot ? 0.4 : tier == Tier::Warm ? 0.2 : 0; }
+
+struct Workday {
+    int day = -1, weekday = 0;  // 0 is Sunday
+    int64_t earned = 0;         // cents
+    int deliveries = 0;
+    int onlineSeconds = 0, activeSeconds = 0;
+};
+
 struct Record {
     LastHundred ratings, accepted, completed, onTime;
     int lifetime = 0;
     int64_t balance = 0, week = 0, earned = 0;  // cents
     int lastFastPayDay = -1, weekNumber = -1;
 
+    bool remindOfRush = false;
+    std::vector<Workday> days;  // the last ones with work, the newest at the end
+    static constexpr size_t kDaysKept = 7;
+
     double rating() const { return ratings.average(5.0); }
-    // New York's published levels: acceptance / completion / on time.
+    bool has(const Level& level) const {
+        return accepted.percent() >= level.acceptance && completed.percent() >= level.completion && onTime.percent() >= level.onTime;
+    }
     Tier tier() const {
-        const int a = accepted.percent(), c = completed.percent(), t = onTime.percent();
-        if (lifetime < 10) return Tier::Plain;
-        if (a >= 85 && c >= 97 && t >= 85) return Tier::RedHot;
-        if (a >= 85 && c >= 95 && t >= 80) return Tier::Hot;
-        if (a >= 65 && c >= 95 && t >= 75) return Tier::Warm;
-        return Tier::Plain;
+        Tier best = Tier::Plain;
+        for (const Level& level : kLevels)
+            if (lifetime >= kDeliveriesToALevel && has(level)) best = level.tier;
+        return best;
     }
     // Under these the real company closes the account; here it is a warning.
     bool atRisk() const { return (ratings.count() >= 20 && rating() < 4.2) || (completed.count() >= 20 && completed.percent() < 90); }
 
-    void earn(int64_t cents) { balance += cents, week += cents, earned += cents; }
+    void earn(int64_t cents) { balance += cents, week += cents, earned += cents, today().earned += cents; }
 
-    void startOfDay(int day) {
+    Workday& today() {
+        if (days.empty() || days.back().day != day_) days.push_back({day_, weekday_, 0, 0, 0, 0});
+        if (days.size() > kDaysKept) days.erase(days.begin());
+        return days.back();
+    }
+
+    void startOfDay(int day, int weekday = 0) {
+        day_ = day, weekday_ = weekday;
         if (day < 0 || day / 7 == weekNumber) return;
         if (weekNumber >= 0) week = 0;
         weekNumber = day / 7;
@@ -63,6 +92,9 @@ struct Record {
         if (dollars > 0) balance -= dollars * 100 + fee;
         return dollars;
     }
+
+private:
+    int day_ = -1, weekday_ = 0;
 };
 
 inline std::string save(const Record& r) {
@@ -74,6 +106,9 @@ inline std::string save(const Record& r) {
         for (int v : values.values()) out << ' ' << v;
     };
     list("ratings", r.ratings), list("accepted", r.accepted), list("completed", r.completed), list("ontime", r.onTime);
+    if (r.remindOfRush) out << "\nremind 1";
+    for (const Workday& d : r.days)
+        out << "\nday " << d.day << ' ' << d.weekday << ' ' << d.earned << ' ' << d.deliveries << ' ' << d.onlineSeconds << ' ' << d.activeSeconds;
     out << "\nend\n";
     return out.str();
 }
@@ -102,6 +137,11 @@ inline bool load(const std::string& text, Record& out) {
         else if (name == "accepted") list(r.accepted, 0, 1);
         else if (name == "completed") list(r.completed, 0, 1);
         else if (name == "ontime") list(r.onTime, 0, 1);
+        else if (name == "remind") words >> r.remindOfRush;
+        else if (name == "day") {
+            Workday d;
+            if (words >> d.day >> d.weekday >> d.earned >> d.deliveries >> d.onlineSeconds >> d.activeSeconds && r.days.size() < Record::kDaysKept) r.days.push_back(d);
+        }
         else if (name == "end") whole = true;
     }
     if (!known || !whole || r.balance < 0 || r.lifetime < 0) return false;
