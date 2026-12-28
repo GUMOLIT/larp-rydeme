@@ -62,7 +62,7 @@ camera = 1                  ; the phone's camera takes the photo. 0 takes it wit
 
 `src/rules/` holds the delivery rules and `src/view.h` the words of each page. `src/road_book.h` and `src/road_map.h` decide which roads the map needs and draw them with dots. None of them knows about the game, so `./test.sh` tests them without it. `tools/preview.sh` draws every page to `build/preview.png`.
 
-The app uses the game's unused sandbox app and reminder icon. It works beside larp-tv, larp-phone and larp-ma-radio. ViceHook lets four plugins listen to the phone at once: with a fifth, the last one to start goes without.
+The app uses the game's unused sandbox app and reminder icon. It works beside other ViceHook plugins, but ViceHook lets four plugins listen to the phone at once. With a fifth, the last one to start goes without.
 
 The steps of a delivery, the ratings and the pay follow a real courier app. This is a fan project and has nothing to do with any delivery company or with the makers of the game.
 {% endblock %}
