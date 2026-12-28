@@ -22,6 +22,16 @@ TEST("a held phone keeps only the last notice, and not for long") {
     CHECK(!desk.take(85, true) && !desk.take(86, false));
 }
 
+TEST("the phone taken out at a notice opens the app, and at any other time it doesn't") {
+    hotbox::NoticeDesk desk;
+    CHECK(!desk.isAnswer(1, false, true) && desk.isAnswer(1.1, true, false) && desk.isAnswer(3, true, false));
+    desk.answered();
+    CHECK(!desk.isAnswer(3.1, true, false) && !desk.isAnswer(4, false, false));
+    CHECK(!desk.isAnswer(5, true, false) && !desk.isAnswer(6, false, false));
+    CHECK(!desk.isAnswer(7, false, true) && !desk.isAnswer(8, true, false));
+    CHECK(!desk.isAnswer(9, false, true) && desk.isAnswer(9.1, true, false) && !desk.isAnswer(14, true, false));
+}
+
 TEST("names hash as the game hashes them") {
     static_assert(names::joaat("examplephoneapp") == names::joaat("ExamplePhoneApp"));
     CHECK(names::name64("player_story000_00") == 0x6B13B6B43F959856ull);

@@ -56,13 +56,12 @@ inline constexpr uint64_t kHeader = 0x00FFFFFFFFFFFFFF;
 
 inline bool isA(uint64_t object, uint64_t type) { return type && (value(object) & kHeader) == type; }
 
-// Every object of a type that ACCEPT takes, from the two places the scripts keep their objects in.
+// The first object that ACCEPT(object, type) takes, from the two places the scripts keep their objects in.
 template <typename Accept>
-uint64_t find(uint64_t type, Accept accept) {
+uint64_t findAny(Accept accept) {
     constexpr uintptr_t kSpaces[] = {0xabce1e8, 0xabce178};
     static std::vector<uint64_t> words;
     const void* walked = nullptr;
-    if (!type) return 0;
     for (const uintptr_t space : kSpaces) {
         MEMORY_BASIC_INFORMATION part;
         const uint64_t inside = value(reinterpret_cast<uint64_t>(image::base()) + space);
@@ -74,11 +73,26 @@ uint64_t find(uint64_t type, Accept accept) {
             if (!read(reinterpret_cast<uint64_t>(p), words.data(), words.size() * 8)) continue;
             for (size_t i = 0; i < words.size(); i++) {
                 const uint64_t object = reinterpret_cast<uint64_t>(p) + 8 * i;
-                if ((words[i] & kHeader) == type && accept(object)) return object;
+                if (accept(object, words[i] & kHeader)) return object;
             }
         }
     }
     return 0;
 }
+
+template <typename Accept>
+uint64_t find(uint64_t type, Accept accept) {
+    return type ? findAny([&](uint64_t object, uint64_t itsType) { return itsType == type && accept(object); }) : 0;
+}
+
+// Stands in for an object of which a script function reads one field only.
+class StandIn {
+public:
+    StandIn(uint32_t field, uint64_t value) { cells_[1 + field / 8] = value; }
+    uint64_t at() const { return reinterpret_cast<uint64_t>(cells_); }
+
+private:
+    uint64_t cells_[32] = {};
+};
 
 }  // namespace script

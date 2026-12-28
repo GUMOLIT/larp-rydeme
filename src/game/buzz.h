@@ -7,6 +7,7 @@
 #include "sdk/inc/main.h"
 #include "../notice.h"
 #include "notification.h"
+#include "phone_page.h"
 
 class Buzz {
 public:
@@ -24,10 +25,12 @@ public:
     void say(const std::string& words, double now) { desk_.put({words, 6000, false}, now); }
 
     void step(double now, bool holdsPhone) {
-        const auto notice = desk_.take(now, holdsPhone);
-        if (!notice) return;
-        const uint32_t card = cards_.post(kSender, notice->words, notice->milliseconds, notice->isOrder ? Notifications::Whole : Notifications::Small);
-        if (notice->isOrder) order_ = card;
+        ringForOrder(now);
+        if (const auto notice = desk_.take(now, holdsPhone)) {
+            card_ = cards_.post(kSender, notice->words, notice->milliseconds);
+            if (notice->isOrder) order_ = card_, ringsAt_ = 0;
+        }
+        if (desk_.isAnswer(now, holdsPhone, card_ && !holdsPhone && cards_.isUp(card_)) && phone_page::openOurs()) desk_.answered();
     }
 
     // Takes the card of an order down.
@@ -49,13 +52,22 @@ public:
     }
 
 private:
+    // The card starts with the tone of a message, which would cut the ringtone off.
+    void ringForOrder(double now) {
+        constexpr double kToneSeconds = 0.9, kRang = -1;
+        if (!order_ || ringsAt_ == kRang || !cards_.isUp(order_)) return;
+        if (ringsAt_ == 0) ringsAt_ = now + kToneSeconds;
+        if (now >= ringsAt_) cards_.ring(), ringsAt_ = kRang;
+    }
+
     using Badge = BOOL (*)(uint32_t, BOOL);
     static constexpr const char* kSender = "Hotbox";
     static constexpr int kObjectiveMs = 9000;
 
     hotbox::NoticeDesk desk_;
     Notifications cards_;
-    uint32_t order_ = 0;
+    uint32_t card_ = 0, order_ = 0;
+    double ringsAt_ = 0;
     std::string objective_;
     Badge badge_ = nullptr;
 };
