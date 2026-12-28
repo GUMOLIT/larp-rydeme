@@ -454,6 +454,15 @@ TEST("an order for the door is left there before the photo") {
     CHECK(p.driver.page() == Page::Paid);
 }
 
+TEST("nobody comes out for an order to leave at the door") {
+    Player p = atTheCounter(Spot::FrontDoor, kLeaveIt);
+    p.world.bag = Bag::InHand, p.pass(1), p.goToTarget(), p.pass(1);
+    CHECK(p.driver.stage() == Page::AtCustomer);
+    for (const Action word : {Action::SayHere, Action::CallCustomer}) p.press(word), p.pass(30);
+    CHECK(!p.driver.isCustomerHere() && !p.driver.isHandedOver());
+    CHECK(objective(p.driver, p.world) == "Put the order down at the front door");
+}
+
 TEST("a customer on the corner gets the bag in their hands") {
     Player p = atTheCounter(Spot::Corner, kInPerson);
     CHECK(p.driver.offer().onCorner());
