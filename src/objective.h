@@ -29,15 +29,24 @@ inline std::string tripTo(const Offer& order) {
     }
 }
 
+inline std::string objectiveInLane(const Driver& driver, const World& world) {
+    const Merchant& shop = driver.offer().shop();
+    const std::string order = std::string(driver.offer().who().name) + "'s order";
+    if (driver.mustAsk(world)) return "Ask for " + order + " at the drive-thru speaker";
+    if (flatDistance(world.player, shop.lane()) > Merchant::kAtWindow) return "Go to the drive-thru window to collect " + order;
+    return driver.orderReady() ? "Take " + order : std::string("Wait for the kitchen at ") + shop.name;
+}
+
 inline std::string objective(const Driver& driver, const World& world) {
     if (!driver.hasOrder()) return "";
     const std::string store = driver.offer().shop().name, customer = driver.offer().who().name;
     switch (driver.stage()) {
         case Page::ToStore: return "Go to " + store + " and pick up the order";
         case Page::AtStore:
-            if (driver.mustAsk() && world.onFoot) return "Ask the staff for " + customer + "'s order";
+            if (driver.usesDriveThrough(world)) return objectiveInLane(driver, world);
+            if (driver.mustAsk(world) && world.onFoot) return "Ask the staff for " + customer + "'s order";
             if (!driver.orderReady()) return "Wait for the kitchen at " + store;
-            if (!world.onFoot) return driver.offer().shop().hasWindow() ? "Stop at the drive-through window" : "Get out and pick up the order";
+            if (!world.onFoot) return "Get out and pick up the order";
             return world.bag == Bag::Unknown ? "Confirm the pickup on your phone" : driver.offer().askStaff ? "Take the order from the staff" : "Pick up the order at the counter";
         case Page::ToCustomer:
             if (world.bag == Bag::OnGround) return "Pick up the order";

@@ -65,7 +65,6 @@ private:
     static constexpr float kSeesCounter = 12, kAcrossCounter = 3.4f;
     static constexpr double kSearchSeconds = 8;
     static constexpr float kLeftBehind = 12;
-    static constexpr double kReachOut = 1.2, kNever = 1e18;  // how long the car stands at the window first
 
     void begin(Leg leg, const hotbox::Driver& driver) {
         if (marker_) mapMarkerRemove(marker_), marker_ = 0;
@@ -81,7 +80,7 @@ private:
         isGreeted_ = isHeldOut_ = false;
         nextLookAt_ = 0;
         searchEnds_ = asksUntil_ = 0;
-        ask_.hide(), take_.hide(), give_.hide();
+        for (Prompt* line : {&ask_, &take_, &give_, &askInCar_, &takeInCar_}) line->hide();
         hotbox::Point target;
         if (!driver.target(target)) return;
         storeStreet.clear(), doorStreet.clear();
@@ -99,17 +98,32 @@ private:
         if (doorStreet.empty()) doorStreet = driver.offer().onCorner() ? street::cornerNear(driver.offer().door) : street::nameNear(driver.offer().door);
     }
 
-    // A driver in a car is led to the drive-through window, one on foot to the counter.
+    // A driver in a car is led to the speaker of the drive-through and then to its window, one on foot to the counter.
     void visitStore(hotbox::Driver& driver, const hotbox::World& world, Ped player) {
         const hotbox::Merchant& shop = driver.offer().shop();
-        moveTarget(driver, !world.onFoot && shop.hasWindow() ? shop.lane() : shop.inside());
+        if (driver.usesDriveThrough(world)) return driveThrough(driver, world, player);
+        askInCar_.hide();
+        moveTarget(driver, shop.inside());
         const bool isAtCounter = world.onFoot && flatDistance(world.player, shop.counter.staff) < kAcrossCounter;
-        if (!driver.mustAsk() || !isAtCounter) return ask_.hide();
+        if (!driver.mustAsk(world) || !isAtCounter) return ask_.hide();
         const bool isStaffed = staff_.find(shop.counter, player);
         if (isStaffed && !isGreeted_) isGreeted_ = true, staff_.say(player, speech::kWhatCanIGet);
         if (asksUntil_ == 0) asksUntil_ = world.seconds + kSearchSeconds;
         const bool isNobodyThere = !isStaffed && world.seconds > asksUntil_;
         if (ask_.offer(staff_.ped(), isStaffed) || isNobodyThere) driver.press(hotbox::Action::AskStaff, world);
+    }
+
+    // As the game's own customers do: order at the speaker, collect at the window.
+    void driveThrough(hotbox::Driver& driver, const hotbox::World& world, Ped player) {
+        const hotbox::Merchant& shop = driver.offer().shop();
+        const bool isAsked = driver.stage() == hotbox::Page::AtStore && !driver.mustAsk(world);
+        moveTarget(driver, isAsked ? shop.lane() : shop.speaker);
+        ask_.hide();
+        const bool isAtSpeaker = flatDistance(world.player, shop.speaker) < hotbox::Merchant::kAtSpeaker;
+        if (askInCar_.offer(driver.mustAsk(world) && isAtSpeaker && isStanding(player))) {
+            staff_.find(shop.window, player);
+            driver.press(hotbox::Action::AskStaff, world);
+        }
     }
 
     void moveTarget(hotbox::Driver& driver, hotbox::Point to) {
@@ -139,8 +153,10 @@ private:
         const hotbox::Merchant& shop = driver.offer().shop();
         const bool isReady = driver.stage() == hotbox::Page::AtStore && driver.orderReady();
         const bool isOnCounter = isReady && driver.isHandedOut();
-        stoppedAt_ = isReady && world.bag != hotbox::Bag::InHand && isAtWindow(shop, world, player) ? std::min(stoppedAt_, world.seconds) : kNever;
-        if (world.seconds - stoppedAt_ > kReachOut) handIntoCar(shop, player);
+        if (driver.usesDriveThrough(world) != isForCar_) moveBag();
+        const bool isAtWindow = driver.isBroughtToWindow(world) && flatDistance(world.player, shop.lane()) < hotbox::Merchant::kAtWindow;
+        if (isAtWindow && !bag_.isSomewhere()) holdOut(shop.window, player);
+        if (takeInCar_.offer(isAtWindow && isStanding(player) && bag_.look(player) == hotbox::Bag::Waiting)) bag_.giveToCourier(player);
         if (isOnCounter && !bag_.isSomewhere()) bringOut(driver.offer(), world, player);
         if (take_.offer(staff_.ped(), isHeldOut_ && bag_.look(player) == hotbox::Bag::Waiting && flatDistance(world.player, shop.counter.staff) < kAcrossCounter)) bag_.giveToCourier(player);
         if (!isReady || bagRefused_) return hotbox::Bag::Unknown;
@@ -161,32 +177,29 @@ private:
         const hotbox::Station& counter = order.shop().counter;
         if (!world.onFoot || world.seconds < nextLookAt_ || flatDistance(world.player, order.shop().inside()) > kSeesCounter) return;
         nextLookAt_ = world.seconds + 0.5;
-        if (order.askStaff && staff_.find(counter, player)) {
-            isHeldOut_ = bag_.stand(vec(counter.ahead(0.5f)), hotbox::Bag::Waiting);
-            if (isHeldOut_) bag_.giveToStaff(staff_.ped());
-            bagRefused_ = !isHeldOut_;
-            return;
-        }
+        if (order.askStaff && staff_.find(counter, player)) return holdOut(counter, player);
         if (searchEnds_ == 0) searchEnds_ = world.seconds + kSearchSeconds;
         if (const auto place = counter::freePlace(counter, player)) bagRefused_ = !bag_.stand(*place, hotbox::Bag::Waiting);
         else bagRefused_ = world.seconds > searchEnds_;
     }
 
-    static bool isAtWindow(const hotbox::Merchant& shop, const hotbox::World& world, Ped player) {
-        constexpr float kBeforeWindow = 4.5f, kStanding = 0.8f;
-        if (world.onFoot || !shop.hasWindow() || flatDistance(world.player, shop.lane()) > kBeforeWindow) return false;
-        const Vehicle car = PED::GET_VEHICLE_PED_IS_USING(player, FALSE);
-        return ENTITY::GET_ENTITY_SPEED(car) < kStanding && !PED::IS_PED_ON_ANY_BIKE(player) && !PED::_GET_FIRST_ENTITY_PED_IS_CARRYING(player).valid();
-    }
-
-    void handIntoCar(const hotbox::Merchant& shop, Ped player) {
+    // The driver who asked at the speaker and then walks in finds the bag at the counter, and the other way round.
+    void moveBag() {
+        isForCar_ = !isForCar_;
         bag_.remove();
         isHeldOut_ = false;
-        stoppedAt_ = kNever;
-        bagRefused_ = !bag_.stand(vec(shop.window.ahead(0.6f)), hotbox::Bag::Waiting);
-        if (bagRefused_) return;
-        if (staff_.find(shop.window, player)) staff_.say(player, speech::kHereYouGo);
-        bag_.giveToCourier(player);
+    }
+
+    // Whoever stands there has the bag in their hand; at an empty place it waits for the driver.
+    void holdOut(const hotbox::Station& place, Ped player) {
+        isHeldOut_ = bag_.stand(vec(place.ahead(0.5f)), hotbox::Bag::Waiting);
+        if (isHeldOut_ && staff_.find(place, player)) bag_.giveToStaff(staff_.ped());
+        bagRefused_ = !isHeldOut_;
+    }
+
+    static bool isStanding(Ped driver) {
+        constexpr float kStanding = 0.8f;
+        return ENTITY::GET_ENTITY_SPEED(PED::GET_VEHICLE_PED_IS_USING(driver, FALSE)) < kStanding;
     }
 
     static Vector3 inFrontOf(Ped player) {
@@ -230,8 +243,8 @@ private:
     Route route_;
     Leg leg_ = Leg::None;
     int marker_ = 0;
-    bool placed_ = false, bagRefused_ = false, bagIsBehind_ = false, isGreeted_ = false, isHeldOut_ = false;
-    double nextLookAt_ = 0, searchEnds_ = 0, asksUntil_ = 0, stoppedAt_ = kNever;
+    bool placed_ = false, bagRefused_ = false, bagIsBehind_ = false, isGreeted_ = false, isHeldOut_ = false, isForCar_ = false;
+    double nextLookAt_ = 0, searchEnds_ = 0, asksUntil_ = 0;
     OrderBag bag_;
     Staff staff_;
     CustomerPed customer_;
@@ -240,4 +253,6 @@ private:
     Prompt give_{"larphotbox_give", "Hand Over", Prompt::kForPeople};
     Prompt ask_{"larphotbox_ask", "Ask for Order", Prompt::kForStaff};
     Prompt take_{"larphotbox_take", "Take Order", Prompt::kForStaff};
+    Prompt askInCar_{"larphotbox_ask", "Ask for Order", Prompt::kForStaff, Prompt::Shown::InVehicle};
+    Prompt takeInCar_{"larphotbox_take", "Take Order", Prompt::kForStaff, Prompt::Shown::InVehicle};
 };

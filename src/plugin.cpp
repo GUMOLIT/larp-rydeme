@@ -91,6 +91,7 @@ private:
         world_.seconds = now_;
         world_.player = Errand::point(ENTITY::GET_ENTITY_COORDS(player_, TRUE));
         world_.onFoot = !PED::IS_PED_IN_ANY_VEHICLE(player_, FALSE, FALSE, FALSE);
+        world_.inCar = !world_.onFoot && !PED::IS_PED_ON_ANY_BIKE(player_);
         around_.hour = world_.hour = CLOCK::GET_CLOCK_HOURS();
         around_.minute = CLOCK::GET_CLOCK_MINUTES();
         if (now_ >= nextSlowLook_) {

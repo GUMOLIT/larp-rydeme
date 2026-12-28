@@ -36,6 +36,7 @@ struct World {
     int day = 0;
     Point player;
     bool onFoot = true;
+    bool inCar = false;  // and so welcome at a drive-through
     Bag bag = Bag::Unknown;
 };
 
@@ -81,7 +82,10 @@ public:
     bool orderReady() const { return ready_; }
     // The driver may have the bag: it is ready, and the staff know who it is for.
     bool isHandedOut() const { return ready_ && (asked_ || !offer_.askStaff); }
-    bool mustAsk() const { return stage_ == Page::AtStore && offer_.askStaff && !asked_; }
+    bool usesDriveThrough(const World& world) const { return world.inCar && offer_.shop().hasWindow(); }
+    // Who drives through asks at the speaker, even for an order that waits on the counter.
+    bool mustAsk(const World& world) const { return stage_ == Page::AtStore && !asked_ && (offer_.askStaff || usesDriveThrough(world)); }
+    bool isBroughtToWindow(const World& world) const { return stage_ == Page::AtStore && ready_ && asked_ && usesDriveThrough(world); }
     bool photoTaken() const { return photo_; }
     bool isHandedOver() const { return offer_.note().inPerson; }
     double condition() const { return condition_; }
@@ -137,7 +141,7 @@ public:
             case Action::KeepOrder:
             case Action::Back: back(); break;
             case Action::ArrivedAtStore: arriveAtStore(world); break;
-            case Action::AskStaff: askStaff(); break;
+            case Action::AskStaff: askStaff(world); break;
             case Action::ConfirmPickup: pickUp(world); break;
             case Action::ArrivedAtCustomer: arriveAtDoor(world); break;
             case Action::TakePhoto:
@@ -269,8 +273,8 @@ private:
         if (asked_) tell(Event::StaffBringIt);
     }
 
-    void askStaff() {
-        if (!mustAsk()) return;
+    void askStaff(const World& world) {
+        if (!mustAsk(world)) return;
         asked_ = true;
         tell(ready_ ? Event::StaffBringIt : Event::StaffTookName);
     }
@@ -278,7 +282,7 @@ private:
     void pickUp(const World& world) {
         if (stage_ != Page::AtStore) return;
         if (!ready_) return tell(Event::StillCooking);
-        if (world.bag == Bag::Waiting) return tell(mustAsk() ? Event::AskStaffFirst : Event::TakeBagFirst);
+        if (world.bag == Bag::Waiting) return tell(mustAsk(world) ? Event::AskStaffFirst : Event::TakeBagFirst);
         if (!world.onFoot && world.bag != Bag::InHand) return tell(Event::NotOnFoot);  // at a drive-through window it is in their hand
         stage_ = Page::ToCustomer;
         tell(Event::PickedUp);

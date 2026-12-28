@@ -239,7 +239,7 @@ private:
     }
     std::string storeTip() const {
         const Offer& o = driver_.offer();
-        const std::string who = o.who().name, window = o.shop().hasWindow() ? " Or stop at the drive-through window." : "";
+        const std::string who = o.who().name, window = o.shop().hasWindow() ? " Or use the drive-thru: ask at the speaker." : "";
         return (o.askStaff ? "Ask the staff for " + who + "'s order." : "It waits on the counter, marked " + who) + window;
     }
     bool there(float reach) const {

@@ -34,11 +34,13 @@ struct Station {
 
 struct Merchant {
     static constexpr float kCustomerStands = 2.2f, kCarStops = 3;
+    static constexpr float kAtWindow = 4.5f, kAtSpeaker = 5;  // metres from the middle of a car; the game has 5 for its speakers
 
     const char* name;
     Food food;
     Station counter;
     Station window{};  // of the drive-through, where there is one
+    Point speaker{};   // where its customers order
 
     bool hasWindow() const { return window.staff.x != 0; }
     Point inside() const { return counter.ahead(kCustomerStands); }
@@ -48,14 +50,14 @@ struct Merchant {
 // The game's restaurants with people behind the counter day and night, under the names it shows inside.
 inline constexpr Merchant kMerchants[] = {
     {"Peewees", Food::Chicken, {{-1334.20f, 525.89f, 2.77f}, 0.49f}},
-    {"Peewees", Food::Chicken, {{-1652.24f, -2375.18f, 5.03f}, 6.11f}, {{-1644.51f, -2367.50f, 4.94f}, 4.55f}},
-    {"Peewees", Food::Chicken, {{-1387.82f, 2886.10f, 11.06f}, 3.22f}, {{-1394.19f, 2877.01f, 11.00f}, 1.65f}},
+    {"Peewees", Food::Chicken, {{-1652.24f, -2375.18f, 5.03f}, 6.11f}, {{-1644.51f, -2367.50f, 4.94f}, 4.55f}, {-1665.28f, -2370.46f, 4.00f}},
+    {"Peewees", Food::Chicken, {{-1387.82f, 2886.10f, 11.06f}, 3.22f}, {{-1394.19f, 2877.01f, 11.00f}, 1.65f}, {-1386.36f, 2898.33f, 10.25f}},
     {"Peewees", Food::Chicken, {{-160.85f, -69.05f, 3.37f}, 5.79f}},
-    {"Marbles", Food::Burgers, {{-1278.49f, -803.15f, 3.57f}, 1.99f}, {{-1264.04f, -797.23f, 3.52f}, 5.21f}},
-    {"Marbles", Food::Burgers, {{-3081.25f, 4303.75f, 25.05f}, 0.52f}, {{-3080.48f, 4314.37f, 24.91f}, 5.33f}},
+    {"Marbles", Food::Burgers, {{-1278.49f, -803.15f, 3.57f}, 1.99f}, {{-1264.04f, -797.23f, 3.52f}, 5.21f}, {-1259.21f, -805.47f, 2.60f}},
+    {"Marbles", Food::Burgers, {{-3081.25f, 4303.75f, 25.05f}, 0.52f}, {{-3080.48f, 4314.37f, 24.91f}, 5.33f}, {-3076.01f, 4300.44f, 24.01f}},
     {"Marbles", Food::Burgers, {{-4405.57f, 244.40f, 11.04f}, 1.46f}},
     {"Marbles", Food::Burgers, {{-1991.95f, -5334.19f, 6.19f}, 1.65f}},
-    {"Chacey's", Food::Barbecue, {{-1763.69f, -2506.81f, 4.91f}, 0.37f}, {{-1761.27f, -2496.53f, 4.93f}, 5.08f}},
+    {"Chacey's", Food::Barbecue, {{-1763.69f, -2506.81f, 4.91f}, 0.37f}, {{-1761.27f, -2496.53f, 4.93f}, 5.08f}, {-1778.98f, -2519.23f, 3.95f}},
     {"Chacey's", Food::Barbecue, {{-2313.98f, 156.22f, 3.39f}, 0.33f}},
     {"Chacey's", Food::Barbecue, {{1589.61f, 297.53f, 3.11f}, 5.24f}},
     {"Pollo Diablo", Food::Chicken, {{-1627.15f, -488.73f, 3.11f}, 5.23f}},
