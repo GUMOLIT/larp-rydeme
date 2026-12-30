@@ -8,14 +8,14 @@
 
 namespace phone {
 
-inline constexpr uint32_t kAppId = names::joaat("larphotbox");
+inline constexpr uint32_t kAppId = names::joaat("larprydeme");
 inline constexpr uint32_t kCellphone = names::joaat("cellphone");
 inline constexpr uint32_t kItemFocused = names::joaat("item_focused"), kItemSelected = names::joaat("item_selected");
 inline constexpr uint32_t kTempExitScreen = names::joaat("temp_exit_screen");
 inline constexpr uint32_t kLaunchFocusedApp = 0xE15DE0A1;
-inline constexpr uint32_t kBackParameter = names::joaat("larphotbox_back");
-inline constexpr uint32_t kButtonParameters[] = {names::joaat("larphotbox_button_0"), names::joaat("larphotbox_button_1"),
-                                                 names::joaat("larphotbox_button_2"), names::joaat("larphotbox_button_3")};
+inline constexpr uint32_t kBackParameter = names::joaat("larprydeme_back");
+inline constexpr uint32_t kButtonParameters[] = {names::joaat("larprydeme_button_0"), names::joaat("larprydeme_button_1"),
+                                                 names::joaat("larprydeme_button_2"), names::joaat("larprydeme_button_3")};
 
 struct Message {
     uint32_t event = 0, parameter = 0;

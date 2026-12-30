@@ -1,4 +1,4 @@
-// Plays the chime of a new order. It is a sound file beside the plugin, so the player can put another one in its place.
+// Plays the chime of a new request. It is a sound file beside the plugin, so the player can put another one in its place.
 #pragma once
 #include <windows.h>
 
@@ -9,9 +9,9 @@
 #include "sdk/inc/main.h"
 #include "../chime.h"
 
-class OrderChime {
+class RideChime {
 public:
-    OrderChime(HMODULE module, float volume) : volume_(std::clamp(volume, 0.0f, 1.0f)) {
+    RideChime(HMODULE module, float volume) : volume_(std::clamp(volume, 0.0f, 1.0f)) {
         wchar_t path[MAX_PATH] = {};
         GetModuleFileNameW(module, path, MAX_PATH);
         file_ = std::filesystem::path(path).replace_extension(L".wav");

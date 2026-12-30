@@ -13,16 +13,18 @@
 
 namespace layout_hook {
 
-inline constexpr uintptr_t kOpen = 0x48c90;
-inline constexpr uint8_t kOpenStarts[] = {0x41, 0x57, 0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x81, 0xEC, 0x30, 0x01, 0x00, 0x00};
-using Open = void* (*)(void* manager, const char* name, const char* mode, bool flag);
+// Opens a file or a place in memory by its whole name. Every read of a layout ends here, also one that another mod has put a
+// file of its own in: Hotbox takes the function that calls this one. So both can change the same layout, whoever comes first.
+inline constexpr uintptr_t kOpen = 0x1972d70;
+inline constexpr uint8_t kOpenStarts[] = {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x89, 0xD3, 0x48, 0x89, 0xCF};
+using Open = void* (*)(const char* name, bool flag);
 
 inline Open original = nullptr;
 inline std::atomic<const char*> launcherProblem{nullptr}, homeProblem{nullptr};
 inline std::atomic<bool> launcherDone{false}, homeDone{false};
 
 // The launcher is not read again after a reload of the plugins, so the process remembers that it is ours.
-inline constexpr wchar_t kOurs[] = L"LARPHOTBOX_IN_LAUNCHER";
+inline constexpr wchar_t kOurs[] = L"LARPRYDEME_IN_LAUNCHER";
 inline bool launcherIsOurs() { return GetEnvironmentVariableW(kOurs, nullptr, 0) > 0; }
 
 // What the game still reads must stay where it is, so the last few buffers are kept.
@@ -75,10 +77,10 @@ inline bool replacement(const MemoryName& file, MemoryName& out) {
     return false;
 }
 
-inline void* open(void* manager, const char* name, const char* mode, bool flag) {
+inline void* open(const char* name, bool flag) {
     MemoryName file, ours;
-    if (MemoryName::parse(name, file) && replacement(file, ours)) return original(manager, ours.text().c_str(), mode, flag);
-    return original(manager, name, mode, flag);
+    if (MemoryName::parse(name, file) && replacement(file, ours)) return original(ours.text().c_str(), flag);
+    return original(name, flag);
 }
 
 inline bool install(HMODULE module) {

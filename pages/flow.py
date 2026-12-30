@@ -1,13 +1,15 @@
 """The app's flow: one screen, and the way out.
 
-The flow takes the place of the sandbox app's, which the game ships and never opens. The screen takes the place of a button
-of that app, because the TV mod already uses the sandbox app's own screens.
+The flow and the screen take the place of two cards of the game's own RydeMe app that nothing in the game refers to.
 """
 
 from kit import node
 
-SCREEN = "phone/app_sandbox/controls/list_item_labeled_button"
+SCREEN = "phone/app_taxi/controls/list_item_ride_fare_card"
 HOST = "MV_Phone.PAN_PhoneContainer.VB_PhoneScaler.PAN_PhoneContent.PAN_PhoneHost"
+TEXTURES = (
+    "APP_ICON_TAXI", "APP_NAVIGATION_BAR_BACK", "TAXIAPP_BG_SPLASH", "TAXIAPP_VEHICLE_PREVIEW_STANDARD", "TAXIAPP_VEHICLE_PREVIEW_PREMIUM",
+)
 
 
 def target(*path):
@@ -17,7 +19,7 @@ def target(*path):
 def flow():
     show = node(
         "Item",
-        node("ID", text="app_hotbox_main"),
+        node("ID", text="app_rydeme_main"),
         node(
             "State",
             node("ParentPath", text=HOST),
@@ -25,20 +27,22 @@ def flow():
             node("SceneName", text=SCREEN),
             type="StateUIObjectStreamedSceneHost",
         ),
-        node("LinkMap", node("Item", target("exit_app"), node("LinkInfo", text="LINK_TO_EXTERNAL"), key="exit_app"),
-             node("Item", target("to_app_camera"), node("LinkInfo", text="LINK_TO_EXTERNAL"), key="to_app_camera")),
+        node("LinkMap", node("Item", target("exit_app"), node("LinkInfo", text="LINK_TO_EXTERNAL"), key="exit_app")),
     )
-    resource = node("Item", node("Name", text=SCREEN), type="UIObjectSceneStreamingDependencyResource")
+    resources = [
+        node("Item", node("Name", text=SCREEN), type="UIObjectSceneStreamingDependencyResource"),
+        *(node("Item", node("TiledTextureId", text=name), type="rage__fwuiTiledTextureDependencyResource") for name in TEXTURES),
+    ]
     return node(
         "rage__fwuiFlowBlock",
-        node("ID", text="app_sandbox"),
-        node("EntryPoints", node("Item", target("app_hotbox_main"), node("ID", text="default"))),
-        node("ExitPoints", *(node("Item", node("ID", text=way)) for way in ("exit_app", "to_app_camera"))),
+        node("ID", text="app_rydeme"),
+        node("EntryPoints", node("Item", target("app_rydeme_main"), node("ID", text="default"))),
+        node("ExitPoints", node("Item", node("ID", text="exit_app"))),
         node(
             "FlowRoot",
             node("ID", text="code_generated_resource_loader"),
-            node("State", node("Resources", resource), type="rage__StateResourceLoader"),
-            node("LinkMap", node("Item", target("app_hotbox_main"), key="next")),
+            node("State", node("Resources", *resources), type="rage__StateResourceLoader"),
+            node("LinkMap", node("Item", target("app_rydeme_main"), key="next")),
             node("Children", show),
         ),
     )

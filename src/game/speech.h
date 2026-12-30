@@ -5,8 +5,6 @@
 
 namespace speech {
 
-// What the staff of the game's own shops say.
-inline constexpr uint32_t kWhatCanIGet = static_cast<uint32_t>(-1759311705), kSure = 250820389, kHereYouGo = 950031295;
 // What the people on the street say.
 inline constexpr uint32_t kHello = static_cast<uint32_t>(-1677574454), kThanks = 1769689615, kAnnoyed = static_cast<uint32_t>(-1424667722);
 

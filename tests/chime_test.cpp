@@ -15,8 +15,8 @@ static double heard(double hertz, double seconds) {
 
 TEST("the chime goes from the low note to the high one, twice") {
     for (const double begin : {0.0, 0.31}) {
-        CHECK(heard(1174.66, begin + 0.02) > 3 * heard(1760, begin + 0.02));
-        CHECK(heard(1760, begin + 0.12) > heard(1174.66, begin + 0.12));
+        CHECK(heard(783.99, begin + 0.02) > 3 * heard(1318.51, begin + 0.02));
+        CHECK(heard(1318.51, begin + 0.12) > heard(783.99, begin + 0.12));
     }
 }
 

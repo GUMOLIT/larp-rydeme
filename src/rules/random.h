@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-namespace hotbox {
+namespace rydeme {
 
 // The same seed gives the same shift on every machine, which std:: distributions do not promise.
 class Random {
@@ -24,4 +24,4 @@ private:
     uint64_t state_;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

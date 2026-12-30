@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <circle cx="64" cy="64" r="64" fill="#f4555b"/>
-  <circle cx="64" cy="64" r="60.500" fill="#ec1c24"/>
-  <path transform="translate(64 62) scale(.46) translate(-357 -381)" fill="#fff" fill-rule="evenodd"
-    d="M370 288C367 314 427 326 427 382V438L357 474L288 438V378C288 352 312 348 328 332C322 352 330 364 343 364C360 364 362 350 352 335C340 317 346 297 370 288Z
-       M316 382V421L357 442L399 421V382C399 364 390 350 378 340C384 360 376 388 346 390C332 391 322 388 316 382Z"/>
-</svg>

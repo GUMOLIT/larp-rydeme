@@ -4,25 +4,25 @@
 #include <string>
 #include <utility>
 
-namespace hotbox {
+namespace rydeme {
 
 struct Notice {
     std::string words;
     int milliseconds = 0;
-    bool isOrder = false;
+    bool isRequest = false;
 };
 
 class NoticeDesk {
 public:
     void put(Notice notice, double now) { waiting_ = std::move(notice), since_ = now; }
     void drop() { waiting_.reset(); }
-    void dropOrder() {
-        if (waiting_ && waiting_->isOrder) drop();
+    void dropRequest() {
+        if (waiting_ && waiting_->isRequest) drop();
     }
 
-    // The notice to show now. An order waits until it is dropped, other words are old news after a while.
+    // The notice to show now. A request waits until it is dropped, other words are old news after a while.
     std::optional<Notice> take(double now, bool holdsPhone) {
-        if (waiting_ && !waiting_->isOrder && now - since_ > kOldNews) drop();
+        if (waiting_ && !waiting_->isRequest && now - since_ > kOldNews) drop();
         if (holdsPhone) return {};
         return std::exchange(waiting_, std::nullopt);
     }
@@ -45,4 +45,4 @@ private:
     bool answers_ = false;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

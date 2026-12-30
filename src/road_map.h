@@ -6,7 +6,7 @@
 
 #include "rules/places.h"
 
-namespace hotbox {
+namespace rydeme {
 
 using Road = std::vector<Point>;
 
@@ -87,4 +87,4 @@ private:
     float x_, y_, scale_;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

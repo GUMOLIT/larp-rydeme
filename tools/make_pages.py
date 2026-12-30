@@ -6,7 +6,7 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent / "pages")]
 
-import hotbox  # noqa: E402
+import rydeme  # noqa: E402
 import flow  # noqa: E402
 import kit  # noqa: E402
 import rbf  # noqa: E402
@@ -40,7 +40,7 @@ def bytes_header(screen):
 
 
 def names_header():
-    pages = [camel(make.__name__) for make in hotbox.PAGES]
+    pages = [camel(make.__name__) for make in rydeme.PAGES]
     names = kit.names
     return "\n".join([
         *HEADER,
@@ -49,13 +49,13 @@ def names_header():
         enum("Switch", names.switches),
         enum("Size", names.sizes),
         enum("Place", list(names.places)),
-        *(f"inline constexpr int k{camel(kind)}Count = {sum(name.rpartition('_')[0] == kind for name in names.places)};" for kind in ("street", "to_store", "to_door", "hotspot")),
+        *(f"inline constexpr int k{camel(kind)}Count = {sum(name.rpartition('_')[0] == kind for name in names.places)};" for kind in ("street", "to_pickup", "to_dropoff", "area")),
         f"inline constexpr float kHalfWidth[] = {{{', '.join(f'{w}f' for w, _ in names.places.values())}}};",
         f"inline constexpr float kHalfHeight[] = {{{', '.join(f'{h}f' for _, h in names.places.values())}}};",
         f"enum class Shown {{ {', '.join(pages)} }};",
         f"inline constexpr int kShownCount = {len(pages)};",
-        f"inline constexpr int kButtons = {hotbox.BUTTONS};",
-        f"inline constexpr int kButtonsOn[] = {{{', '.join(str(hotbox.BUTTONS_ON[make.__name__]) for make in hotbox.PAGES)}}};",
+        f"inline constexpr int kButtons = {rydeme.BUTTONS};",
+        f"inline constexpr int kButtonsOn[] = {{{', '.join(str(rydeme.BUTTONS_ON[make.__name__]) for make in rydeme.PAGES)}}};",
         "}  // namespace pages",
         "",
     ])
@@ -69,10 +69,8 @@ def write_if_new(path, text):
 if __name__ == "__main__":
     out = pathlib.Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    screen = hotbox.screen()  # building it collects the names
+    screen = rydeme.screen()  # building it collects the names
     write_if_new(out / "pages.h", names_header())
     write_if_new(out / "pages_data.h", bytes_header(screen))
-    icon = (HERE.parent / "assets" / "icon.bc7").read_bytes()
-    write_if_new(out / "icon_data.h", "\n".join([*HEADER, data("kIcon", icon), "}  // namespace pages", ""]))
     names = kit.names
-    print(f"{len(hotbox.PAGES)} pages, {len(names.texts)} texts, {len(names.switches)} switches, {len(names.numbers)} numbers")
+    print(f"{len(rydeme.PAGES)} pages, {len(names.texts)} texts, {len(names.switches)} switches, {len(names.numbers)} numbers")

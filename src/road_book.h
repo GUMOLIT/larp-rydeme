@@ -2,14 +2,15 @@
 #pragma once
 #include <array>
 #include <optional>
+#include <utility>
 
 #include "road_map.h"
 #include "rules/driver.h"
 
-namespace hotbox {
+namespace rydeme {
 
-enum class Leg { ToStore, ToDoor, ToSecondDoor, Street0, Street1, Street2, Street3 };
-inline constexpr size_t kLegs = 7, kWays = 3, kStreets = 4;
+enum class Leg { ToPickup, ToDropoff, Street0, Street1, Street2, Street3 };
+inline constexpr size_t kLegs = 6, kWays = 2, kStreets = 4;
 
 class RoadBook {
 public:
@@ -21,14 +22,12 @@ public:
     // Decides what is needed now, and returns what has to be looked up.
     std::vector<Ask> update(const Driver& driver, const World& world) {
         wants_ = {};
-        if (const Offer* order = offered(driver)) {
-            const Point from = driver.askedFrom();
-            want(Leg::ToStore, {from, order->store}), want(Leg::ToDoor, {order->store, order->door});
-            if (!order->later.empty()) want(Leg::ToSecondDoor, {order->door, order->later.front().door});
+        if (const Ride* ride = asked(driver)) {
+            want(Leg::ToPickup, {driver.askedFrom(), ride->pickup.at}), want(Leg::ToDropoff, {ride->pickup.at, ride->dropoff.at});
         } else if (Point to; driver.target(to)) {
-            want(driver.hasFood() ? Leg::ToDoor : Leg::ToStore, {world.player, to, true});
-        } else if (const std::vector<int> hot = hotspots(world.player, world.hour); !hot.empty()) {
-            want(Leg::ToStore, {world.player, kMerchants[static_cast<size_t>(hot.front())].inside(), true});
+            want(driver.onTrip() ? Leg::ToDropoff : Leg::ToPickup, {world.player, to, true});
+        } else if (const std::vector<int> busy = busyAreas(world.player, world.hour); !busy.empty()) {
+            want(Leg::ToPickup, {world.player, kVenues[static_cast<size_t>(busy.front())].at, true});
         }
         std::vector<Ask> asks;
         for (size_t i = 0; i < kWays; i++) lookUp(i, world, asks);
@@ -52,23 +51,19 @@ public:
         return leg < Leg::Street0 ? Road{want->from, want->to} : Road{};
     }
 
-    // The miles of an order that nobody has seen yet, once the game has found its whole way.
-    std::optional<float> milesOf(const Driver& driver) const {
+    // The miles to the passenger and of the trip, for a request nobody has seen yet, once the game has found both ways.
+    std::optional<std::pair<float, float>> milesOf(const Driver& driver) const {
         if (!driver.coming() || !hasWays()) return {};
-        float metres = 0;
-        for (size_t i = 0; i < kWays; i++) {
-            if (!wants_[i]) continue;
-            if (entries_[i].road.empty()) return {};
-            metres += lengthOf(entries_[i].road);
-        }
-        return metres / kMetresPerMile;
+        const Road &away = entries_[index(Leg::ToPickup)].road, &trip = entries_[index(Leg::ToDropoff)].road;
+        if (away.empty() || trip.empty()) return {};
+        return std::pair{lengthOf(away) / kMetresPerMile, lengthOf(trip) / kMetresPerMile};
     }
 
-    // Along the road from the driver to the customer they are on the way to. 0 while the game has found none.
+    // Along the road from the car to where the trip ends. 0 while the game has found none.
     float metresLeft(const Driver& driver, const World& world) const {
-        const size_t leg = index(Leg::ToDoor);
+        const size_t leg = index(Leg::ToDropoff);
         const Road& road = entries_[leg].road;
-        if (driver.stage() != Page::ToCustomer || !wants_[leg] || !wants_[leg]->isDriven || road.empty()) return 0;
+        if (!driver.onTrip() || !wants_[leg] || !wants_[leg]->isDriven || road.empty()) return 0;
         const auto here = road.begin() + static_cast<std::ptrdiff_t>(nearestOn(road, world.player));
         return flatDistance(world.player, *here) + lengthOf(Road(here, road.end()));
     }
@@ -88,9 +83,8 @@ private:
     static constexpr double kAsksAgainAfter = 6;
 
     static size_t index(Leg leg) { return static_cast<size_t>(leg); }
-    static const Offer* offered(const Driver& driver) {
-        if (driver.coming()) return driver.coming();
-        return driver.extra() || driver.stage() == Page::Offer ? &driver.asked() : nullptr;
+    static const Ride* asked(const Driver& driver) {
+        return driver.coming() ? driver.coming() : driver.stage() == Page::Request ? &driver.ride() : nullptr;
     }
     void want(Leg leg, Want what) { wants_[index(leg)] = what; }
 
@@ -139,4 +133,4 @@ private:
     float streetsAcross_ = 0;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

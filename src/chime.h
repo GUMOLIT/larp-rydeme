@@ -1,4 +1,4 @@
-// The sound of a new order: two quick strikes of a mallet, a low note and a high one, played twice and left to ring.
+// The sound of a new request: two quick strikes of a mallet, a low note and a high one, played twice and left to ring.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -25,7 +25,7 @@ inline double sound(const Strike& strike, double seconds) {
 }
 
 inline std::vector<int16_t> samples() {
-    constexpr double kLow = 1174.66, kHigh = 1760;  // D6 and A6
+    constexpr double kLow = 783.99, kHigh = 1318.51;  // G5 and E6
     constexpr Strike kStrikes[] = {{0, kLow, 0.42},    {0.08, kHigh, 0.5},  {0.31, kLow, 0.4},    {0.39, kHigh, 0.46},
                                    {0.55, kLow, 0.08}, {0.63, kHigh, 0.17}};
     std::vector<int16_t> out(static_cast<size_t>(kRate * kSeconds));

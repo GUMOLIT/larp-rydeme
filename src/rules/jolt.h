@@ -1,9 +1,9 @@
 #pragma once
 #include <algorithm>
 
-namespace hotbox {
+namespace rydeme {
 
-// How much a bag of food suffers from the way it travels. Hard braking is fine; hitting something is not.
+// How much a passenger suffers from the way they are driven. Hard braking is fine; hitting something is not.
 class Jolts {
 public:
     struct Ride {
@@ -36,4 +36,4 @@ private:
     bool started_ = false;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

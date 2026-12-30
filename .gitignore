@@ -1,3 +1,4 @@
 build/
 __pycache__/
 *.asi
+.pytest_cache/

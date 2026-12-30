@@ -1,3 +1,4 @@
+// The job: from going online to being paid. Knows nothing of the game; World tells it what is going on.
 #pragma once
 #include <algorithm>
 #include <optional>
@@ -6,558 +7,463 @@
 #include <vector>
 
 #include "chat.h"
-#include "meeting.h"
-#include "offer.h"
-#include "placement.h"
 #include "record.h"
+#include "ride.h"
 #include "steps.h"
 
-namespace hotbox {
+namespace rydeme {
 
 class Driver {
 public:
-    static constexpr double kOfferSeconds = 45;
-    static constexpr float kStoreReach = 45, kDoorReach = 30;
-    static constexpr float kMarkerReach = 9;  // who stands on the marker has arrived
-    static constexpr int kFastPayFee = 199;
-    static constexpr int kHintedDeliveries = 5;
-    static constexpr double kPaidHour = 1200;  // seconds of play that Earn by Time pays as an hour
-    static constexpr double kPatience = 45;    // that a customer has when they hear that the kitchen is slow
-    static constexpr double kRuined = 0.4;     // food in a condition below this is no use to anyone
+    static constexpr double kRequestSeconds = 40;
+    static constexpr double kNoShowSeconds = 35;    // that a driver waits before they may leave with a fee
+    static constexpr double kGivesUpAfter = 150;    // seconds late until the passenger takes another ride
+    static constexpr double kPaidSeconds = 25;      // the receipt goes by itself after this
+    static constexpr double kLeavingSeconds = 14;   // nobody takes longer to get out
     static constexpr double kMeasureSeconds = 2;
-    static constexpr double kImpatientFrom = 30;  // seconds before the food is late
-    static constexpr float kDetour = 250;         // metres in the wrong direction until a customer notices on the map
+    static constexpr int kNoShowFee = 500, kInstantPayFee = 199;
+    static constexpr double kFedUp = 0.3;           // a passenger with less comfort than this wants out
+    static constexpr double kShaken = 0.8;
+    static constexpr float kDetour = 300;           // metres in the wrong direction until a passenger notices
+    static constexpr float kTooFast = 47;           // metres a second, 105 mph
+    static constexpr float kLeftBehind = 200;       // metres between driver and pickup until they are on the way again
 
     explicit Driver(uint64_t seed) : random_(seed) {}
 
     Record record;
-    double waitFactor = 1;  // of the time between offers
+    double waitFactor = 1;  // of the time between requests
     Chances chances;
 
     Page page() const { return overlays_.empty() ? stage_ : overlays_.back(); }
-    // Where the order is, whatever question a page asks on top of it.
+    // Where the ride is, whatever page lies on top of it.
     Page stage() const { return stage_; }
-    bool online() const { return stage_ != Page::Home && stage_ != Page::ChooseMode && stage_ != Page::Ended; }
-    bool hasOrder() const {
-        return stage_ == Page::ToStore || stage_ == Page::AtStore || stage_ == Page::ToCustomer || stage_ == Page::AtCustomer;
-    }
-    bool hasFood() const { return stage_ == Page::ToCustomer || stage_ == Page::AtCustomer; }
-    Mode mode() const { return mode_; }
-    const Offer& offer() const { return offer_; }
-    // The one that waits for an answer: a first order, or another one for the way.
-    const Offer& asked() const { return extra_ ? *extra_ : offer_; }
-    const Offer* extra() const { return extra_ ? &*extra_ : nullptr; }
-    const Offer* next() const { return next_ ? &*next_ : nullptr; }
+    bool online() const { return stage_ != Page::Home && stage_ != Page::ChooseProduct && stage_ != Page::Ended; }
+    bool hasRide() const { return stage_ == Page::ToPickup || stage_ == Page::AtPickup || stage_ == Page::OnTrip; }
+    bool onTrip() const { return stage_ == Page::OnTrip; }
+    Product product() const { return product_; }
+    const Ride& ride() const { return ride_; }
     const Shift& shift() const { return shift_; }
     const Receipt& receipt() const { return receipt_; }
-    bool orderReady() const { return ready_; }
-    // The driver may have the bag: it is ready, and the staff know who it is for.
-    bool isHandedOut() const { return ready_ && (asked_ || !offer_.askStaff); }
-    bool usesDriveThrough(const World& world) const { return world.inCar && offer_.shop().hasWindow(); }
-    // Who drives through asks at the speaker, even for an order that waits on the counter.
-    bool mustAsk(const World& world) const { return stage_ == Page::AtStore && !asked_ && (offer_.askStaff || usesDriveThrough(world)); }
-    bool isBroughtToWindow(const World& world) const { return stage_ == Page::AtStore && ready_ && asked_ && usesDriveThrough(world); }
-    bool photoTaken() const { return photo_; }
-    Placement placement(const World& world) const {
-        return isHandedOver() || world.bag != Bag::AtDoor ? Placement::Good : placementOf(world.bagAt, offer_.doorway, offer_.facing);
-    }
-    // The app tells a new driver that the bag stands badly. Later they hear it from the customer.
-    Placement hinted(const World& world) const { return record.lifetime < kHintedDeliveries ? placement(world) : Placement::Good; }
-    // To the customer's hands, unless they never came for it.
-    bool isHandedOver() const { return offer_.note().inPerson && !meeting_.isOver(); }
-    // Nobody came to the corner, where food can't be left: support pays, and the driver keeps it.
-    bool isKept() const { return offer_.onCorner() && meeting_.isOver(); }
-    bool isCustomerHere() const { return isHandedOver() && meeting_.isHere(); }
-    const Meeting& meeting() const { return meeting_; }
     const Chat& chat() const { return chat_; }
-    // What a customer wrote after the delivery, with their name.
-    const std::string& thanks() const { return thanks_.words; }
     bool pausesAfter() const { return pausesAfter_; }
-    bool isRuined() const { return hasFood() && condition_ < kRuined; }
-    double condition() const { return condition_; }
+    double comfort() const { return comfort_; }
+    bool wantsOut() const { return onTrip() && comfort_ < kFedUp; }
+    // The car stands where the ride ends, and the passenger is on their way out.
+    bool isLettingOut() const { return onTrip() && leavingSince_.has_value(); }
+    // Nobody came for so long that the driver may go, and is paid for it.
+    bool mayLeaveNoShow(const World& world) const {
+        return stage_ == Page::AtPickup && world.seconds - arrivedAt_ >= kNoShowSeconds && (world.passenger == Seat::NotHere || (world.passenger == Seat::Unknown && !ride_.comes));
+    }
+    double noShowSecondsLeft(const World& world) const { return std::max(0.0, kNoShowSeconds - (world.seconds - arrivedAt_)); }
     int64_t deposited() const { return deposited_; }
     const LateTip& lastTip() const { return lastTip_; }
-    // The next refusal would be one too many for Earn by Time.
-    bool isLastRefusal(const World& world) const {
-        return mode_ == Mode::ByTime && declinedAt_ && world.seconds - *declinedAt_ < kPaidHour;
-    }
+    // What the passenger said last, for the page and the subtitle.
+    const std::string& said() const { return said_; }
+    Cue saidCue() const { return saidCue_; }
 
-    double offerSecondsLeft(const World& world) const { return std::max(0.0, offerEnds_ - world.seconds); }
-    double secondsUntilLate(const World& world) const { return dueAt_ - world.seconds; }
+    double requestSecondsLeft(const World& world) const { return std::max(0.0, requestEnds_ - world.seconds); }
+    // When the passenger expects the car, or to be there.
     double dueAt() const { return dueAt_; }
+    double secondsUntilLate(const World& world) const { return dueAt_ - world.seconds; }
 
-    // Where the map should lead: the store, then the customer.
+    // Where the map should lead.
     bool target(Point& out) const {
-        if (stage_ == Page::ToStore || stage_ == Page::AtStore) out = offer_.store;
-        else if (hasFood()) out = offer_.door;
-        else return false;
+        if (!hasRide()) return false;
+        out = stop().curb;
         return true;
     }
+    const Stop& stop() const { return onTrip() ? ride_.dropoff : ride_.pickup; }
 
-    // The place in the game where the store's door or the customer really is, once the world has been looked at.
-    void placeTarget(Point at) { (hasFood() ? offer_.door : offer_.store) = at; }
-
-    // An offer nobody has seen yet. Whoever knows the roads may measure its way first.
-    const Offer* coming() const { return coming_ ? &coming_->offer : nullptr; }
-    // Where the way of an offer begins: where the driver was as it came, or the last customer of the order at hand.
+    // A request nobody has seen yet. Whoever knows the roads may measure its way first.
+    const Ride* coming() const { return coming_ ? &coming_->ride : nullptr; }
     Point askedFrom() const { return askedFrom_; }
-    void measured(float miles) {
-        if (coming_) setMiles(coming_->offer, miles), coming_->showBy = 0;
+    void measured(float away, float trip) {
+        if (coming_) setMiles(coming_->ride, away, trip), coming_->showBy = 0;
     }
 
-    // A crash or a fall: 1 is a wrecked meal.
+    // A crash: 1 is as bad as it gets.
     void shake(double harm) {
-        if (hasFood()) condition_ = std::max(0.0, condition_ - harm);
+        if (!onTrip() || harm <= 0) return;
+        comfort_ = std::max(0.0, comfort_ - harm), rough_ += harm;
+        if (harm > 0.05) say(Cue::Crash);
     }
 
     void tick(const World& world) {
         record.startOfDay(world.day, world.weekday);
+        now_ = world.seconds;
         addLateTips(world);
         lookOutForRush(world);
-        sendThanks(world);
-        if (hasOrder() && chat_.step(world.seconds)) tell(Event::CustomerWrote);
-        if (coming_) {
-            if (world.seconds >= coming_->showBy) show(world);
-        } else if (stage_ == Page::Looking) {
-            hurryAtHotspot(world);
-            if (world.seconds >= nextOfferAt_) receiveOffer(world);
-        } else if (stage_ == Page::ToCustomer) {
-            lookOutForAddOn(world);
-            followTheDriver(world);
+        if (hasRide() && !onTrip() && chat_.step(world.seconds)) tell(Event::PassengerWrote);
+        switch (stage_) {
+            case Page::Looking: look(world); break;
+            case Page::Request:
+                if (world.seconds >= requestEnds_) refuse(world, Event::RequestExpired);
+                break;
+            case Page::ToPickup: driveToPickup(world); break;
+            case Page::AtPickup: waitAtPickup(world); break;
+            case Page::OnTrip: travel(world); break;
+            case Page::Paid:
+                if (page() == Page::Paid && world.seconds - paidAt_ > kPaidSeconds) moveOn(world);
+                break;
+            default: break;
         }
-        if (extra_ && world.seconds >= offerEnds_) skipAddOn();
-        if (stage_ == Page::Offer && world.seconds >= offerEnds_) refuse(world, Event::OfferExpired);
-        else if (stage_ == Page::AtStore && !ready_ && world.seconds >= readyAt_) finishCooking();
-        else if (stage_ == Page::AtStore && ready_ && world.bag == Bag::InHand) pickUp(world);
-        else if (stage_ == Page::ToStore && flatDistance(world.player, offer_.store) < kMarkerReach) arriveAtStore(world);
-        else if (stage_ == Page::ToCustomer && flatDistance(world.player, offer_.door) < kMarkerReach) arriveAtDoor(world);
-        else if (stage_ == Page::AtCustomer) meet(world);
     }
 
     void press(Action action, const World& world) {
         const bool isIdle = stage_ == Page::Home || stage_ == Page::Looking || stage_ == Page::Paused;
+        now_ = world.seconds;
         switch (action) {
             case Action::GoOnline:
-                if (stage_ == Page::Home) stage_ = Page::ChooseMode;
+                if (stage_ == Page::Home) stage_ = Page::ChooseProduct;
                 break;
-            case Action::ByOffer: start(Mode::ByOffer, world); break;
-            case Action::ByTime: start(Mode::ByTime, world); break;
+            case Action::Standard: start(Product::Standard, world); break;
+            case Action::Premium: start(Product::Premium, world); break;
             case Action::OpenEarnings: overlay(Page::Earnings, isIdle); break;
             case Action::OpenRatings: overlay(Page::Ratings, isIdle); break;
             case Action::OpenHistory: overlay(Page::History, page() == Page::Earnings); break;
+            case Action::OpenHelp: overlay(Page::HelpPage, hasRide()); break;
+            case Action::OpenMessages: overlay(Page::Messages, hasRide() && !onTrip()); break;
             case Action::RemindOfRush: record.remindOfRush = !record.remindOfRush; break;
             case Action::Accept: accept(world); break;
-            case Action::Decline: overlay(Page::ConfirmDecline, stage_ == Page::Offer); break;
+            case Action::Decline: overlay(Page::ConfirmDecline, stage_ == Page::Request); break;
             case Action::ReallyDecline:
-                if (stage_ == Page::Offer) refuse(world, Event::OfferDeclined);
+                if (stage_ == Page::Request) refuse(world, Event::RequestDeclined);
                 break;
-            case Action::AddToRoute: addToRoute(); break;
-            case Action::SkipAddOn: skipAddOn(); break;
-            case Action::DropNext: dropNext(); break;
-            case Action::Unassign: overlay(Page::ConfirmUnassign, hasOrder()); break;
-            case Action::ReallyUnassign: unassign(world); break;
-            case Action::KeepOffer:
-            case Action::KeepOrder:
+            case Action::KeepRequest:
+            case Action::KeepRide:
             case Action::Back: back(); break;
-            case Action::ArrivedAtStore: arriveAtStore(world); break;
-            case Action::AskStaff: askStaff(world); break;
-            case Action::ConfirmPickup: pickUp(world); break;
-            case Action::ArrivedAtCustomer: arriveAtDoor(world); break;
-            case Action::TakePhoto:
-                if (mayPhotograph(world)) photo_ = true, tell(Event::PhotoTaken);
-                break;
-            case Action::CompleteDelivery: deliver(world); break;
-            case Action::OpenHelp: overlay(Page::HelpPage, hasOrder()); break;
-            case Action::OpenMessages: overlay(Page::Messages, hasOrder()); break;
-            case Action::SayOnMyWay: write(Topic::OnMyWay, world); break;
-            case Action::SayWaiting: write(Topic::StillWaiting, world); break;
-            case Action::SayHere: write(Topic::Here, world); break;
-            case Action::AskWhichDoor: write(Topic::WhichDoor, world); break;
-            case Action::CallCustomer: write(Topic::Call, world); break;
-            case Action::PauseAfter:
-                if (online()) pausesAfter_ = !pausesAfter_;
-                break;
+            case Action::StartTrip: startByHand(world); break;
+            case Action::EndTrip: endByHand(world); break;
+            case Action::NoShow: leaveNoShow(world); break;
+            case Action::Cancel: overlay(Page::ConfirmCancel, hasRide()); break;
+            case Action::ReallyCancel: cancel(world); break;
             case Action::KeepDriving:
                 if (stage_ == Page::Paid) moveOn(world);
                 break;
             case Action::Pause:
-                if (stage_ == Page::Looking) stage_ = Page::Paused;
+                if (stage_ == Page::Looking) coming_.reset(), stage_ = Page::Paused;
+                break;
+            case Action::PauseAfter:
+                if (online()) pausesAfter_ = !pausesAfter_;
                 break;
             case Action::Resume:
-                if (stage_ == Page::Paused) look(world);
+                if (stage_ == Page::Paused) beginLooking(world);
                 break;
             case Action::GoOffline: end(world); break;
-            case Action::FastPay: fastPay(world); break;
+            case Action::InstantPay: instantPay(world); break;
             case Action::CloseSummary:
                 if (stage_ == Page::Ended) stage_ = Page::Home;
                 break;
-            case Action::ToHotspot:
+            case Action::SayOnMyWay: write(Topic::OnMyWay, world); break;
+            case Action::SayHere: write(Topic::Here, world); break;
+            case Action::AskWhere: write(Topic::Where, world); break;
+            case Action::CallPassenger: write(Topic::Call, world); break;
+            case Action::ToBusyArea:
             case Action::Directions: break;  // the map's work
         }
     }
 
-    // Says what is wrong when it is FALSE.
-    bool mayPhotograph(const World& world) {
-        if (stage_ != Page::AtCustomer || isHandedOver() || isKept() || photo_) return false;
-        if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar), false;
-        if (!world.onFoot) return tell(Event::NotOnFoot), false;
-        if (world.bag != Bag::Unknown && world.bag != Bag::AtDoor) return tell(Event::PutBagDownFirst), false;
-        return true;
-    }
-
     // Whether Back stays in the app. FALSE: it leaves it, and a shift goes on in the background.
-    bool backStaysInApp() const { return !overlays_.empty() || stage_ == Page::ChooseMode || stage_ == Page::Ended; }
+    bool backStaysInApp() const { return !overlays_.empty() || stage_ == Page::ChooseProduct || stage_ == Page::Ended; }
 
-    std::vector<Event> takeEvents() {
-        std::vector<Event> events;
-        events.swap(events_);
-        return events;
-    }
+    std::vector<Event> takeEvents() { return std::exchange(events_, {}); }
 
 private:
-    struct Thanks {
-        std::string words;
-        double at = 0;  // when it comes, 0 once it has
-    };
     struct Coming {
-        Offer offer;
-        Point from;
+        Ride ride;
         double showBy = 0;
-        bool isAddOn = false;
     };
 
     void tell(Event event) { events_.push_back(event); }
     void overlay(Page page, bool allowed) {
         if (allowed && this->page() != page) overlays_.push_back(page);
     }
-    void close(Page page) { std::erase(overlays_, page); }
     void back() {
-        if (page() == Page::AddOn) skipAddOn();
-        else if (!overlays_.empty()) overlays_.pop_back();
-        else if (stage_ == Page::ChooseMode || stage_ == Page::Ended) stage_ = Page::Home;
+        if (!overlays_.empty()) overlays_.pop_back();
+        else if (stage_ == Page::ChooseProduct || stage_ == Page::Ended) stage_ = Page::Home;
+    }
+    // Passengers speak one line at a time.
+    void say(Cue cue) {
+        if (now_ < speaksAgainAt_) return;
+        speaksAgainAt_ = now_ + 5;
+        said_ = std::string(ride_.who().name) + ": " + lineOf(ride_.who().voice, cue, random_);
+        saidCue_ = cue;
+        tell(Event::PassengerSpoke);
     }
 
-    void start(Mode mode, const World& world) {
-        if (stage_ != Page::ChooseMode) return;
-        mode_ = mode;
+    void start(Product product, const World& world) {
+        if (stage_ != Page::ChooseProduct) return;
+        if (product == Product::Premium && !record.hasPremium()) return tell(Event::PremiumLocked);
+        product_ = product;
         shift_ = {};
         shift_.startedAt = world.seconds;
-        declinedAt_.reset();
-        warnedNoStores_ = pausesAfter_ = false;
+        warnedNobody_ = pausesAfter_ = false;
         tell(Event::WentOnline);
-        look(world);
+        beginLooking(world);
+    }
+
+    void beginLooking(const World& world) {
+        stage_ = Page::Looking;
+        hurried_ = false;
+        nextRequestAt_ = world.seconds + averageWaitSeconds(demandAt(world.hour)) * waitFactor * random_.between(0.4, 1.6);
     }
 
     void look(const World& world) {
-        stage_ = Page::Looking;
-        hurried_ = false;
-        nextOfferAt_ = world.seconds + averageWaitSeconds(demandAt(world.hour)) * waitFactor * random_.between(0.4, 1.6);
-    }
-
-    void hurryAtHotspot(const World& world) {
-        if (hurried_ || !isAtHotspot(world.player, world.hour)) return;
-        hurried_ = true;
-        nextOfferAt_ = world.seconds + (nextOfferAt_ - world.seconds) / 2;
-    }
-
-    void receiveOffer(const World& world) {
-        Coming coming{{}, world.player, world.seconds + kMeasureSeconds, false};
-        if (!makeBestOffer(random_, {world.player, world.hour, mode_, record.tier(), chances}, coming.offer)) {
-            if (!warnedNoStores_) tell(Event::NoStoresNear);
-            warnedNoStores_ = true;
-            look(world);
+        if (coming_) {
+            if (world.seconds >= coming_->showBy) show(world);
             return;
         }
-        warnedNoStores_ = false;
-        await(coming);
+        if (!hurried_ && isAtBusyArea(world.player, world.hour)) hurried_ = true, nextRequestAt_ = world.seconds + (nextRequestAt_ - world.seconds) / 2;
+        if (world.seconds < nextRequestAt_) return;
+        Coming coming{{}, world.seconds + kMeasureSeconds};
+        if (makeBestRide(random_, {world.player, world.hour, product_, record.tier(), chances, recent_}, coming.ride)) {
+            warnedNobody_ = false;
+            coming_ = coming, askedFrom_ = world.player;
+            return;
+        }
+        if (!std::exchange(warnedNobody_, true)) tell(Event::NobodyNear);
+        beginLooking(world);
     }
-
-    void await(const Coming& coming) { coming_ = coming, askedFrom_ = coming.from; }
 
     void show(const World& world) {
-        const Coming shown = *coming_;
-        coming_.reset();
-        if (stage_ != (shown.isAddOn ? Page::ToCustomer : Page::Looking)) return;
-        offerEnds_ = world.seconds + kOfferSeconds;
-        shift_.offers++;
-        if (shown.isAddOn) {
-            extra_ = shown.offer;
-            overlay(Page::AddOn, true);
-            tell(Event::AddOnArrived);
-            return;
-        }
-        offer_ = shown.offer;
-        dueAt_ = offerEnds_ + offer_.secondsAllowed;
+        ride_ = std::exchange(coming_, std::nullopt)->ride;
+        recent_.add(ride_.pickup.at), recent_.add(ride_.dropoff.at);
+        requestEnds_ = world.seconds + kRequestSeconds;
+        shift_.requests++;
         overlays_.clear();
-        stage_ = Page::Offer;
-        tell(Event::OfferArrived);
+        stage_ = Page::Request;
+        tell(Event::RequestArrived);
     }
 
     void accept(const World& world) {
-        if (stage_ != Page::Offer) return;
+        if (stage_ != Page::Request) return;
         record.accepted.add(1);
         shift_.accepted++;
-        begin(offer_, dueAt_, world);
-        tell(Event::OfferAccepted);
-    }
-
-    void begin(const Offer& order, double dueAt, const World& world) {
-        offer_ = order;
         acceptedAt_ = world.seconds;
-        dueAt_ = dueAt;
+        dueAt_ = world.seconds + ride_.pickupSeconds;
         overlays_.clear();
-        stage_ = Page::ToStore;
-        ready_ = asked_ = wasPatient_ = false;
-        condition_ = 1;
+        stage_ = Page::ToPickup;
         receipt_ = {};
-        addOnAt_.reset();
-        beginDrop(world);
-        if (random_.chance(chances.firstText)) chat_.hear(Cue::FirstText, offer_, random_, world.seconds + random_.between(5.0, 12.0));
-    }
-
-    void beginDrop(const World& world) {
-        photo_ = false;
-        meeting_.begin(offer_, world.hasPeople);
+        comfort_ = 1, rough_ = 0;
+        pickupLate_ = 0, arrivedAt_ = 0;
+        sawDetour_ = isImpatient_ = sawPolice_ = toldNoShow_ = toldWantsOut_ = saidHello_ = false;
+        leavingSince_.reset(), nearest_.reset();
+        said_.clear();
         chat_.begin();
-        nearest_.reset();
-        sawDetour_ = isImpatient_ = false;
-    }
-
-    // The customer sees on their map how the driver gets on.
-    void followTheDriver(const World& world) {
-        if (world.roadLeft > 0) nearest_ = std::min(nearest_.value_or(world.roadLeft), world.roadLeft);
-        if (nearest_ && world.roadLeft > *nearest_ + kDetour && !std::exchange(sawDetour_, true)) {
-            chat_.hear(Cue::WrongTurnText, offer_, random_, world.seconds + random_.between(2.0, 4.0));
-        } else if (secondsUntilLate(world) < kImpatientFrom && !std::exchange(isImpatient_, true)) {
-            chat_.hear(Cue::ImpatientText, offer_, random_, world.seconds + random_.between(1.0, 5.0));
-        }
-    }
-
-    std::string writes(Cue cue) { return offer_.who().name + (": " + lineOf(offer_.who().voice, cue, random_)); }
-    Cue cueForThanks(bool isOnTime) const { return isRuined() ? Cue::ThanksRuined : isOnTime ? Cue::ThanksGood : Cue::ThanksLate; }
-    static Cue cueFor(Placement place) { return place == Placement::InTheWay ? Cue::BagInTheWay : Cue::BagTooFar; }
-    void sendThanks(const World& world) {
-        if (!thanks_.at || world.seconds < thanks_.at) return;
-        thanks_.at = 0;
-        tell(Event::CustomerThanks);
+        if (random_.chance(chances.firstText)) chat_.hear(Cue::FirstText, ride_, random_, world.seconds + random_.between(5.0, 12.0));
+        tell(Event::RequestAccepted);
     }
 
     void refuse(const World& world, Event how) {
-        overlays_.clear();
         record.accepted.add(0);
         tell(how);
-        countDecline(world);
         moveOn(world);
     }
 
-    // Earn by Time allows one refusal an hour. After the second one the shift goes on by offer.
-    void countDecline(const World& world) {
-        if (isLastRefusal(world)) mode_ = Mode::ByOffer, tell(Event::RemovedFromByTime);
-        declinedAt_ = world.seconds;
-    }
-
-    // What comes after an order: the next one that was taken on the way, the break that was asked for, or new offers.
+    // The break that was asked for, or new requests.
     void moveOn(const World& world) {
         overlays_.clear();
-        if (next_) {
-            const Offer order = *next_;
-            next_.reset();
-            begin(order, world.seconds + order.secondsAllowed, world);
-            tell(Event::NextOrderBegan);
-        } else if (pausesAfter_) {
-            pausesAfter_ = false;
-            stage_ = Page::Paused;
-        } else {
-            look(world);
+        if (std::exchange(pausesAfter_, false)) stage_ = Page::Paused;
+        else beginLooking(world);
+    }
+
+    void driveToPickup(const World& world) {
+        if (world.passenger == Seat::Lost) return losePassenger(world);
+        const double late = world.seconds - dueAt_;
+        if (late > 0 && !std::exchange(isImpatient_, true)) chat_.hear(Cue::LateText, ride_, random_, world.seconds + random_.between(1.0, 5.0));
+        if (late > kGivesUpAfter && !ride_.pickup.isNear(world.player)) return passengerGivesUp(world);
+        if (!ride_.pickup.isNear(world.player)) return;
+        if (!world.inCar) return warn(Event::NeedsCar);
+        if (world.freeSeats < 1) return warn(Event::NeedsSeat);
+        stage_ = Page::AtPickup;
+        if (arrivedAt_ == 0) pickupLate_ = late, arrivedAt_ = world.seconds, tell(Event::ReachedPickup);
+    }
+
+    // The same word of advice only once in a while.
+    void warn(Event event) {
+        if (now_ < warnsAgainAt_) return;
+        warnsAgainAt_ = now_ + 12;
+        tell(event);
+    }
+
+    void passengerGivesUp(const World& world) {
+        said_ = std::string(ride_.who().name) + ": " + lineOf(ride_.who().voice, Cue::GivesUp, random_);
+        tell(Event::PassengerCancelled);
+        closeRide(world);
+        moveOn(world);
+    }
+
+    void waitAtPickup(const World& world) {
+        if (world.passenger == Seat::Lost) return losePassenger(world);
+        if (world.passenger == Seat::Inside && world.inCar) return beginTrip(world);
+        if (flatDistance(world.player, ride_.pickup.at) > kLeftBehind && world.passenger != Seat::Boarding) {
+            stage_ = Page::ToPickup;
+            return;
         }
+        if (mayLeaveNoShow(world) && !std::exchange(toldNoShow_, true)) tell(Event::PassengerNeverCame);
+        if (!world.inCar) warn(Event::NeedsCar);
+        else if (world.freeSeats < 1 && world.passenger == Seat::Waiting) warn(Event::NeedsSeat);
     }
 
-    // Another order for a driver on the way to a customer: its restaurant is near that customer.
-    void lookOutForAddOn(const World& world) {
-        if (!addOnAt_ || world.seconds < *addOnAt_) return;
-        addOnAt_.reset();
-        if (pausesAfter_) return;
-        Coming coming{{}, offer_.later.empty() ? offer_.door : offer_.later.back().door, world.seconds + kMeasureSeconds, true};
-        if (makeBestOffer(random_, {coming.from, world.hour, mode_, record.tier(), chances}, coming.offer)) await(coming);
+    void beginTrip(const World& world) {
+        overlays_.clear();
+        stage_ = Page::OnTrip;
+        dueAt_ = world.seconds + ride_.tripSeconds;
+        speaksAgainAt_ = 0;
+        wantedBefore_ = world.wanted, judgedAt_ = world.seconds;
+        tell(Event::TripStarted);
     }
 
-    void addToRoute() {
-        if (!extra_) return;
-        next_ = std::exchange(extra_, std::nullopt);
-        record.accepted.add(1);
-        shift_.accepted++;
-        close(Page::AddOn);
-        tell(Event::OfferAccepted);
+    void startByHand(const World& world) {
+        if (stage_ != Page::AtPickup) return;
+        if (world.passenger != Seat::Unknown) return tell(Event::PassengerNotIn);
+        if (!ride_.pickup.isNear(world.player)) return tell(Event::TooFar);
+        if (!world.standing) return tell(Event::StopFirst);
+        if (ride_.comes) beginTrip(world);
+        else tell(Event::PassengerNotIn);
     }
 
-    // It is a favour, so saying no costs nothing.
-    void skipAddOn() {
-        if (!extra_) return;
-        extra_.reset();
-        shift_.offers--;
-        close(Page::AddOn);
-        tell(Event::AddOnGone);
+    void travel(const World& world) {
+        const Seat who = world.passenger;
+        if (who == Seat::Lost) return losePassenger(world);
+        if (leavingSince_) {
+            if (who == Seat::Out || who == Seat::Unknown || world.seconds - *leavingSince_ > kLeavingSeconds) finishTrip(world);
+            return;
+        }
+        if (!std::exchange(saidHello_, true)) say(Cue::Hello);
+        judge(world);
+        if (wantsOut() && !std::exchange(toldWantsOut_, true)) speaksAgainAt_ = 0, say(Cue::WantsOut), tell(Event::PassengerWantsOut);
+        // Of a passenger nobody can see the app only knows what the driver says, so such a trip ends on the phone.
+        const bool isOver = ride_.dropoff.isNear(world.player) || wantsOut();
+        if (isOver && world.inCar && world.standing && who == Seat::Inside) letOut(world);
     }
 
-    void dropNext() {
-        if (!next_ || stage_ != Page::Paid) return;
-        next_.reset();
+    void judge(const World& world) {
+        if (world.wanted > wantedBefore_) {
+            comfort_ = std::max(0.0, comfort_ - 0.12 * (world.wanted - wantedBefore_));
+            sawPolice_ = true;
+            say(Cue::Police);
+        }
+        wantedBefore_ = world.wanted;
+        if (world.inCar && world.speed > kTooFast) {
+            comfort_ = std::max(0.0, comfort_ - 0.01 * std::clamp(world.seconds - judgedAt_, 0.0, 1.0));
+            say(Cue::Speeding);
+        }
+        judgedAt_ = world.seconds;
+        if (world.roadLeft > 0) nearest_ = std::min(nearest_.value_or(world.roadLeft), world.roadLeft);
+        if (nearest_ && world.roadLeft > *nearest_ + kDetour && !std::exchange(sawDetour_, true)) say(Cue::Detour);
+    }
+
+    void letOut(const World& world) {
+        leavingSince_ = world.seconds;
+        receipt_.isCutShort = !ride_.dropoff.isNear(world.player);
+        speaksAgainAt_ = 0;
+        if (!receipt_.isCutShort) say(comfort_ >= kShaken ? Cue::GoodBye : Cue::BadBye);
+    }
+
+    void endByHand(const World& world) {
+        if (!onTrip() || leavingSince_) return;
+        if (!ride_.dropoff.isNear(world.player) && !wantsOut()) return tell(Event::TooFar);
+        if (!world.standing) return tell(Event::StopFirst);
+        letOut(world);
+    }
+
+    void finishTrip(const World& world) {
+        const double late = world.seconds - dueAt_;
+        receipt_.miles = ride_.miles;
+        receipt_.fare = ride_.fare, receipt_.surge = ride_.surgePay;
+        if (receipt_.isCutShort) receipt_.fare = kLeastFare / 2, receipt_.surge = 0;
+        const Fault fault = worstFault(late);
+        receipt_.stars = starsFor(late);
+        receipt_.tip = receipt_.stars == 5 ? ride_.tip : receipt_.stars == 4 ? ride_.tip / 50 * 25 : 0;
+        receipt_.review = std::string("\"") + reviewFor(fault) + "\"";
+        record.ratings.add(receipt_.stars);
+        record.completed.add(1);
+        record.lifetime++;
+        record.today().trips++;
+        shift_.trips++;
+        if (receipt_.stars == 5 && random_.chance(chances.lateTip)) lateTips_.push_back({ride_.who().name, random_.between(4, 24) * 25, world.seconds + random_.between(60.0, 200.0)});
+        pay(world);
+        tell(Event::TripDone);
+    }
+
+    void pay(const World& world) {
+        earn(receipt_.total());
+        closeRide(world);
+        overlays_.clear();
+        paidAt_ = world.seconds;
+        stage_ = Page::Paid;
+    }
+
+    void closeRide(const World& world) { shift_.activeSeconds += world.seconds - acceptedAt_, leavingSince_.reset(); }
+
+    Fault worstFault(double late) const {
+        if (receipt_.isCutShort) return Fault::CutShort;
+        if (rough_ > 0.15) return Fault::Rough;
+        if (sawPolice_) return Fault::Police;
+        if (sawDetour_ && late > 0) return Fault::Detour;
+        if (late > 60) return Fault::Slow;
+        if (pickupLate_ > 45) return Fault::Late;
+        return Fault::None;
+    }
+
+    int starsFor(double late) {
+        if (receipt_.isCutShort) return 1;
+        int stars = 5;
+        if (comfort_ < kShaken) stars--;
+        if (comfort_ < 0.6) stars--;
+        if (comfort_ < 0.45) stars--;
+        if (late > 60) stars--;
+        if (pickupLate_ > 45) stars--;
+        if (sawDetour_ && late > 0) stars--;
+        if (stars == 5 && random_.chance(chances.pickyStar)) stars--;  // some people never give five
+        return std::clamp(stars, 1, 5);
+    }
+
+    const char* reviewFor(Fault fault) {
+        std::vector<const char*> fitting;
+        for (const Review& review : kReviews)
+            if (review.fault == fault) fitting.push_back(review.words);
+        return fitting[static_cast<size_t>(random_.below(static_cast<int>(fitting.size())))];
+    }
+
+    // Nobody came: the ride counts as done, and the wait is paid.
+    void leaveNoShow(const World& world) {
+        if (!mayLeaveNoShow(world)) return;
+        receipt_ = {};
+        receipt_.isNoShow = true;
+        receipt_.fare = kNoShowFee;
+        receipt_.review = "Nobody came. RydeMe paid you for the wait.";
+        record.completed.add(1);
+        pay(world);
+        tell(Event::NoShowPaid);
+    }
+
+    // The passenger is dead, has fled or was left behind.
+    void losePassenger(const World& world) {
+        if (onTrip()) record.ratings.add(1);
         record.completed.add(0);
-        tell(Event::Unassigned);
+        tell(Event::PassengerLost);
+        closeRide(world);
+        moveOn(world);
     }
 
-    void arriveAtStore(const World& world) {
-        if (stage_ != Page::ToStore) return;
-        if (flatDistance(world.player, offer_.store) > kStoreReach) return tell(Event::TooFar);
-        stage_ = Page::AtStore;
-        const bool waiting = random_.chance(demandAt(world.hour) == Demand::VeryBusy ? 0.7 : 0.4);
-        readyAt_ = world.seconds + (waiting ? random_.between(6.0, 24.0) : 1.5);
-    }
-
-    void finishCooking() {
-        ready_ = true;
-        tell(Event::OrderReady);
-        if (asked_) tell(Event::StaffBringIt);
-    }
-
-    void askStaff(const World& world) {
-        if (!mustAsk(world)) return;
-        asked_ = true;
-        tell(ready_ ? Event::StaffBringIt : Event::StaffTookName);
-    }
-
-    void pickUp(const World& world) {
-        if (stage_ != Page::AtStore) return;
-        if (!ready_) return tell(Event::StillCooking);
-        if (world.bag == Bag::Waiting) return tell(mustAsk(world) ? Event::AskStaffFirst : Event::TakeBagFirst);
-        if (!world.onFoot && world.bag != Bag::InHand) return tell(Event::NotOnFoot);  // at a drive-through window it is in their hand
-        stage_ = Page::ToCustomer;
-        if (random_.chance(chances.addOn)) addOnAt_ = world.seconds + random_.between(8.0, 25.0);
-        tell(Event::PickedUp);
-    }
-
-    void arriveAtDoor(const World& world) {
-        if (stage_ != Page::ToCustomer) return;
-        if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
-        stage_ = Page::AtCustomer;
-        tell(Event::ReachedDoor);
+    void cancel(const World& world) {
+        if (!hasRide()) return;
+        if (onTrip()) record.ratings.add(1);
+        record.completed.add(0);
+        tell(Event::RideCancelled);
+        closeRide(world);
+        moveOn(world);
     }
 
     void write(Topic topic, const World& world) {
-        if (!hasOrder()) return;
-        chat_.write(topic, offer_, random_, world.seconds);
-        if (topic == Topic::StillWaiting && stage_ == Page::AtStore && !ready_ && !std::exchange(wasPatient_, true)) dueAt_ += kPatience;
-        if (stage_ == Page::AtCustomer && (topic == Topic::Here || topic == Topic::Call)) meeting_.announce(world.seconds);
-    }
-
-    void meet(const World& world) {
-        if (meeting_.runsOut(world.seconds)) tell(Event::CustomerNeverCame);
-    }
-
-    void deliver(const World& world) {
-        if (stage_ != Page::AtCustomer) return;
-        if (!isKept()) {
-            if (flatDistance(world.player, offer_.door) > kDoorReach) return tell(Event::TooFar);
-            if (!world.onFoot) return tell(Event::NotOnFoot);
-            if (!isHandedOver() && !photo_) return tell(Event::PhotoFirst);
-            if (isHandedOver() && !meeting_.isHere()) return tell(Event::CustomerNotOut);
-            if (isHandedOver() && world.bag != Bag::Unknown && world.bag != Bag::Given) return tell(Event::HandBagFirst);
-        }
-        finishDrop(world);
-        overlays_.clear();
-        if (offer_.nextDrop()) {
-            stage_ = Page::ToCustomer;
-            beginDrop(world);
-            tell(Event::StopDone);
-            return;
-        }
-        finishOrder(world);
-    }
-
-    void finishDrop(const World& world) {
-        const bool isOnTime = world.seconds <= dueAt_;
-        const bool isLeftForThem = !isHandedOver() && offer_.presence != Presence::Away;
-        const Placement place = placement(world);
-        const bool complains = isLeftForThem && place != Placement::Good && random_.chance(chances.complaint);
-        if (complains || (isLeftForThem && random_.chance(chances.thanks))) thanks_ = Thanks{writes(complains && !isRuined() ? cueFor(place) : cueForThanks(isOnTime)), world.seconds + random_.between(4.0, 9.0)};
-        receipt_.tip += offer_.tip;
-        receipt_.drops++;
-        receipt_.onTime = receipt_.onTime && isOnTime;
-        record.completed.add(1);
-        record.onTime.add(isOnTime);
-        record.lifetime++;
-        record.today().deliveries++;
-        shift_.delivered++;
-        if (isKept()) {
-            receipt_.review = "Nobody came. Support paid you, and the food is yours.";
-            return;
-        }
-        const int stars = std::max(1, starsFor(world.seconds - dueAt_) - complains);
-        receipt_.stars = std::min(receipt_.stars, stars);
-        receipt_.review = std::string("\"") + (complains && !isDamaged() ? reviewOf(place) : reviewFor(stars, !isOnTime)) + "\"";
-        record.ratings.add(stars);
-        if (random_.chance(chances.lateTip)) lateTips_.push_back({offer_.who().name, random_.between(4, 24) * 25, world.seconds + random_.between(60.0, 200.0)});
-    }
-
-    void finishOrder(const World& world) {
-        receipt_.basePay = offer_.basePay, receipt_.peakPay = offer_.peakPay;
-        if (offer_.hourly) payForTime(world);
-        shift_.activeSeconds += world.seconds - acceptedAt_;
-        earn(receipt_.total());
-        stage_ = Page::Paid;
-        tell(Event::Delivered);
+        if (hasRide() && !onTrip()) chat_.write(topic, ride_, random_, world.seconds);
     }
 
     void earn(int cents) {
         record.earn(cents);
         if (online()) shift_.earned += cents;
-    }
-
-    // From accepting to handing over, and at most twice the estimate: a nap on the way is not work.
-    void payForTime(const World& world) {
-        const int minutes = static_cast<int>(std::lround((world.seconds - acceptedAt_) * 60 / kPaidHour));
-        receipt_.minutes = std::clamp(minutes, 1, offer_.minutes * 2);
-        receipt_.basePay = timePay(offer_.hourly, receipt_.minutes), receipt_.peakPay = timePay(offer_.hourlyPeak, receipt_.minutes);
-    }
-
-    int starsFor(double secondsLate) {
-        int stars = 5;
-        if (secondsLate > 0) stars--;
-        if (secondsLate > 60) stars--;
-        if (secondsLate > 180) stars--;
-        if (isDamaged()) stars--;
-        if (condition_ < kRuined) stars -= 2;
-        if (stars == 5 && random_.chance(0.08)) stars--;  // some people never give five
-        return std::clamp(stars, 1, 5);
-    }
-
-    bool isDamaged() const { return condition_ < 0.8; }
-
-    const char* reviewOf(Placement place) {
-        const auto& reviews = place == Placement::InTheWay ? kBlockedReviews : kFarReviews;
-        return reviews[random_.below(static_cast<int>(std::size(reviews)))];
-    }
-    const char* reviewFor(int stars, bool isLate) {
-        std::vector<const char*> fitting;
-        for (const Review& review : kReviews)
-            if (review.suits(stars, isLate, isDamaged())) fitting.push_back(review.words);
-        return fitting.empty() ? "Thanks." : fitting[static_cast<size_t>(random_.below(static_cast<int>(fitting.size())))];
-    }
-
-    // Food that is ruined is nobody's order any more: support cancels it, pays the way and leaves the rate alone.
-    void unassign(const World& world) {
-        if (!hasOrder()) return;
-        shift_.activeSeconds += world.seconds - acceptedAt_;
-        if (extra_) skipAddOn();
-        if (isRuined() || receipt_.drops) earn(offer_.basePay + receipt_.tip);
-        if (isRuined()) {
-            tell(Event::SupportCancelled);
-        } else {
-            for (int left = offer_.drops(); left > 0; left--) record.completed.add(0);
-            tell(Event::Unassigned);
-            countDecline(world);
-        }
-        moveOn(world);
     }
 
     void addLateTips(const World& world) {
@@ -575,12 +481,9 @@ private:
         wasRush_ = isRush;
     }
 
+    // Everything earned is paid out when the driver goes offline, free of charge.
     void end(const World& world) {
-        if (stage_ == Page::Looking || stage_ == Page::Paused || (stage_ == Page::Paid && !next_)) finish(world);
-    }
-
-    // Everything earned goes to the wallet when the driver goes offline, free of charge.
-    void finish(const World& world) {
+        if (stage_ != Page::Looking && stage_ != Page::Paused && stage_ != Page::Paid) return;
         overlays_.clear();
         coming_.reset();
         if (shift_.accepted) record.today().onlineSeconds += static_cast<int>(world.seconds - shift_.startedAt), record.today().activeSeconds += static_cast<int>(shift_.activeSeconds);
@@ -589,10 +492,10 @@ private:
         tell(Event::WentOffline);
     }
 
-    void fastPay(const World& world) {
+    void instantPay(const World& world) {
         if (page() != Page::Earnings) return;
-        if (record.lastFastPayDay == world.day) return tell(Event::PaidOutToday);
-        if (payOut(kFastPayFee)) record.lastFastPayDay = world.day;
+        if (record.lastInstantPayDay == world.day) return tell(Event::PaidOutToday);
+        if (payOut(kInstantPayFee)) record.lastInstantPayDay = world.day;
         else tell(Event::NothingToPayOut);
     }
 
@@ -603,27 +506,29 @@ private:
     }
 
     Random random_;
+    Recent recent_;
     Page stage_ = Page::Home;
     std::vector<Page> overlays_;
-    Mode mode_ = Mode::ByOffer;
-    Offer offer_;
-    std::optional<Offer> extra_, next_;
+    Product product_ = Product::Standard;
+    Ride ride_;
     std::optional<Coming> coming_;
     Point askedFrom_;
     Shift shift_;
     Receipt receipt_;
-    Meeting meeting_;
     Chat chat_;
     std::vector<Event> events_;
-    double nextOfferAt_ = 0, offerEnds_ = 0, readyAt_ = 0, dueAt_ = 0, acceptedAt_ = 0, condition_ = 1;
+    std::string said_;
+    Cue saidCue_ = Cue::Hello;
+    double now_ = 0, nextRequestAt_ = 0, requestEnds_ = 0, dueAt_ = 0, acceptedAt_ = 0, arrivedAt_ = 0, paidAt_ = 0, judgedAt_ = 0;
+    double comfort_ = 1, rough_ = 0, pickupLate_ = 0, speaksAgainAt_ = 0, warnsAgainAt_ = 0;
+    std::optional<double> leavingSince_;
+    std::optional<float> nearest_;  // that the car has been to the end of the trip, along the road
+    int wantedBefore_ = 0;
     int64_t deposited_ = 0;
-    std::optional<double> declinedAt_, addOnAt_;
     std::vector<LateTip> lateTips_;
     LateTip lastTip_;
-    bool ready_ = false, asked_ = false, photo_ = false, warnedNoStores_ = false, wasRush_ = true;
-    bool wasPatient_ = false, pausesAfter_ = false, hurried_ = false, isImpatient_ = false, sawDetour_ = false;
-    std::optional<float> nearest_;  // that the driver has been to the customer, along the road
-    Thanks thanks_;
+    bool warnedNobody_ = false, wasRush_ = true, pausesAfter_ = false, hurried_ = false;
+    bool sawDetour_ = false, isImpatient_ = false, sawPolice_ = false, toldNoShow_ = false, toldWantsOut_ = false, saidHello_ = false;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

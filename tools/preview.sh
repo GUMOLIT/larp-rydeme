@@ -1,10 +1,11 @@
-#!/usr/bin/env bash
-# Draws the pages to build/preview.png. Fails when a line of text is too wide for its place.
-set -euo pipefail
+#!/bin/sh
+# Draws the pages to build/preview.png with Edge, or the browser CHROME names. Fails when words are too wide for their place.
+set -eu
 cd "$(dirname "$0")/.."
+here="$(pwd -W 2>/dev/null || pwd)"
+mkdir -p build
 python3 tools/preview.py build/preview.html
-browser=${CHROME:-$(ls -d ~/.cache/ms-playwright/chromium_headless_shell-*/chrome-headless-shell-linux64/chrome-headless-shell | tail -1)}
-said=$(timeout 60 "$browser" --no-sandbox --disable-gpu --enable-logging=stderr --user-data-dir=build/chrome \
-  --window-size=1480,3980 --screenshot=build/preview.png build/preview.html 2>&1)
-if grep 'too wide' <<<"$said"; then exit 1; fi
+"${CHROME:-/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe}" --headless --disable-gpu --enable-logging=stderr --user-data-dir="$here/build/browser" \
+    --window-size=2220,2000 --screenshot="$here/build/preview.png" "file:///$here/build/preview.html" > build/preview.txt 2>&1
+if grep 'too wide' build/preview.txt; then exit 1; fi
 echo "build/preview.png"

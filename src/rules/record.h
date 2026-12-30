@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-namespace hotbox {
+namespace rydeme {
 
 // The last hundred of something, as the app counts its rates.
 class LastHundred {
@@ -28,48 +28,51 @@ private:
     std::vector<int> values_;
 };
 
-enum class Tier { Plain, Warm, Hot, RedHot };
+enum class Tier { Plain, Silver, Gold, Diamond };
 
-// New York's published levels, in percent.
+// Rating in hundredths of a star, the rest in percent.
 struct Level {
     Tier tier;
     const char* name;
-    int acceptance, completion, onTime;
+    int rating, acceptance, completion;
 };
-inline constexpr Level kLevels[] = {{Tier::Warm, "Warm", 65, 95, 75}, {Tier::Hot, "Hot", 85, 95, 80}, {Tier::RedHot, "Red Hot", 85, 97, 85}};
-inline constexpr int kDeliveriesToALevel = 10;
+inline constexpr Level kLevels[] = {{Tier::Silver, "Silver", 450, 60, 85}, {Tier::Gold, "Gold", 470, 75, 90}, {Tier::Diamond, "Diamond", 485, 85, 95}};
+inline constexpr int kTripsToALevel = 10;
+inline constexpr int kTripsToPremium = 5, kPremiumRating = 460;
 
-inline double priorityOf(Tier tier) { return tier == Tier::RedHot ? 0.6 : tier == Tier::Hot ? 0.4 : tier == Tier::Warm ? 0.2 : 0; }
+inline double priorityOf(Tier tier) { return tier == Tier::Diamond ? 0.6 : tier == Tier::Gold ? 0.4 : tier == Tier::Silver ? 0.2 : 0; }
 
 struct Workday {
     int day = -1, weekday = 0;  // 0 is Sunday
     int64_t earned = 0;         // cents
-    int deliveries = 0;
+    int trips = 0;
     int onlineSeconds = 0, activeSeconds = 0;
 };
 
 struct Record {
-    LastHundred ratings, accepted, completed, onTime;
+    LastHundred ratings, accepted, completed;
     int lifetime = 0;
     int64_t balance = 0, week = 0, earned = 0;  // cents
-    int lastFastPayDay = -1, weekNumber = -1;
+    int lastInstantPayDay = -1, weekNumber = -1;
 
     bool remindOfRush = false;
     std::vector<Workday> days;  // the last ones with work, the newest at the end
     static constexpr size_t kDaysKept = 7;
 
     double rating() const { return ratings.average(5.0); }
+    int hundredths() const { return static_cast<int>(rating() * 100 + 0.5); }
     bool has(const Level& level) const {
-        return accepted.percent() >= level.acceptance && completed.percent() >= level.completion && onTime.percent() >= level.onTime;
+        return hundredths() >= level.rating && accepted.percent() >= level.acceptance && completed.percent() >= level.completion;
     }
     Tier tier() const {
         Tier best = Tier::Plain;
         for (const Level& level : kLevels)
-            if (lifetime >= kDeliveriesToALevel && has(level)) best = level.tier;
+            if (lifetime >= kTripsToALevel && has(level)) best = level.tier;
         return best;
     }
-    // Under these the real company closes the account; here it is a warning.
-    bool atRisk() const { return (ratings.count() >= 20 && rating() < 4.2) || (completed.count() >= 20 && completed.percent() < 90); }
+    bool hasPremium() const { return lifetime >= kTripsToPremium && hundredths() >= kPremiumRating; }
+    // Under these the real company bans a driver; here it is a warning.
+    bool atRisk() const { return (ratings.count() >= 10 && rating() < 4.2) || (completed.count() >= 10 && completed.percent() < 80); }
 
     void earn(int64_t cents) { balance += cents, week += cents, earned += cents, today().earned += cents; }
 
@@ -100,15 +103,15 @@ private:
 inline std::string save(const Record& r) {
     std::ostringstream out;
     out << "version 1\nlifetime " << r.lifetime << "\nbalance " << r.balance << "\nweek " << r.week << "\nearned " << r.earned
-        << "\nfastpay " << r.lastFastPayDay << "\nweeknumber " << r.weekNumber;
+        << "\ninstantpay " << r.lastInstantPayDay << "\nweeknumber " << r.weekNumber;
     const auto list = [&](const char* name, const LastHundred& values) {
         out << "\n" << name;
         for (int v : values.values()) out << ' ' << v;
     };
-    list("ratings", r.ratings), list("accepted", r.accepted), list("completed", r.completed), list("ontime", r.onTime);
+    list("ratings", r.ratings), list("accepted", r.accepted), list("completed", r.completed);
     if (r.remindOfRush) out << "\nremind 1";
     for (const Workday& d : r.days)
-        out << "\nday " << d.day << ' ' << d.weekday << ' ' << d.earned << ' ' << d.deliveries << ' ' << d.onlineSeconds << ' ' << d.activeSeconds;
+        out << "\nday " << d.day << ' ' << d.weekday << ' ' << d.earned << ' ' << d.trips << ' ' << d.onlineSeconds << ' ' << d.activeSeconds;
     out << "\nend\n";
     return out.str();
 }
@@ -131,16 +134,15 @@ inline bool load(const std::string& text, Record& out) {
         else if (name == "balance") words >> r.balance;
         else if (name == "week") words >> r.week;
         else if (name == "earned") words >> r.earned;
-        else if (name == "fastpay") words >> r.lastFastPayDay;
+        else if (name == "instantpay") words >> r.lastInstantPayDay;
         else if (name == "weeknumber") words >> r.weekNumber;
         else if (name == "ratings") list(r.ratings, 1, 5);
         else if (name == "accepted") list(r.accepted, 0, 1);
         else if (name == "completed") list(r.completed, 0, 1);
-        else if (name == "ontime") list(r.onTime, 0, 1);
         else if (name == "remind") words >> r.remindOfRush;
         else if (name == "day") {
             Workday d;
-            if (words >> d.day >> d.weekday >> d.earned >> d.deliveries >> d.onlineSeconds >> d.activeSeconds && r.days.size() < Record::kDaysKept) r.days.push_back(d);
+            if (words >> d.day >> d.weekday >> d.earned >> d.trips >> d.onlineSeconds >> d.activeSeconds && r.days.size() < Record::kDaysKept) r.days.push_back(d);
         }
         else if (name == "end") whole = true;
     }
@@ -149,4 +151,4 @@ inline bool load(const std::string& text, Record& out) {
     return true;
 }
 
-}  // namespace hotbox
+}  // namespace rydeme

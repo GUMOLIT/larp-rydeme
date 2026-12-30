@@ -18,21 +18,21 @@ public:
     }
 
     // FALSE only when there is a file and it can't be used; it is then kept under another name.
-    bool load(hotbox::Record& out) const {
+    bool load(rydeme::Record& out) const {
         std::ifstream in(path_, std::ios::binary);
         if (!in) return true;
         const std::string text((std::istreambuf_iterator<char>(in)), {});
         in.close();
-        if (hotbox::load(text, out)) return true;
+        if (rydeme::load(text, out)) return true;
         MoveFileExW(path_.c_str(), (path_.wstring() + L".bad").c_str(), MOVEFILE_REPLACE_EXISTING);
         return false;
     }
 
-    bool save(const hotbox::Record& record) const {
+    bool save(const rydeme::Record& record) const {
         const std::wstring fresh = path_.wstring() + L".new";
         {
             std::ofstream out(std::filesystem::path(fresh), std::ios::binary | std::ios::trunc);
-            out << hotbox::save(record);
+            out << rydeme::save(record);
             if (!out.flush()) return false;
         }
         return MoveFileExW(fresh.c_str(), path_.c_str(), MOVEFILE_REPLACE_EXISTING);

@@ -4,22 +4,27 @@ import xml.etree.ElementTree as ET
 
 WIDTH, HEIGHT = 864, 1536
 NOWHERE = -400
-ROOT = "ScriptDatastoreRoot.larphotbox"
+ROOT = "ScriptDatastoreRoot.larprydeme"
 
-RED = "COLOR_PHONE_OS_RED"
-DARK_RED = "COLOR_HEAT"
-INK = "COLOR_TEXT_DARK_EMPHASIS_XHIGH"
-SOFT = "COLOR_TEXT_DARK_EMPHASIS_LOW"
+# RydeMe's own colours, as its app for passengers has them.
+PINK = "COLOR_APP_TAXI_PRIMARY"
+NIGHT = "COLOR_APP_TAXI_PRIMARY_BACKGROUND"
+CARD = "COLOR_APP_TAXI_SECONDARY_BACKGROUND"
+INK = "COLOR_TEXT_LIGHT_EMPHASIS_HIGH"
+SOFT = "COLOR_OS_GRAY_MID"
 WHITE = "COLOR_PURE_WHITE"
-LIGHT_INK = "COLOR_TEXT_LIGHT_EMPHASIS_XHIGH"
-PAPER = "COLOR_PHONE_OS_GRAY_LIGHT"
-LINE = "COLOR_GRAY_XXLIGHT"
-BLUE = "COLOR_PHONE_OS_BLUE"
-WATER = "COLOR_APP_FITNESS_PRIMARY"
+STREET = "COLOR_TEXT_DARK_EMPHASIS_LOW"
+RED = "COLOR_PHONE_OS_RED"
 GREEN = "COLOR_APP_FITNESS_GREEN"
 
-BOLD = "PHONE_MESSAGING_CONTENT_CARD_TEXT"
-PLAIN = "PHONE_CONTACTS_TEXT_FOCUS_DISABLED"
+# And the looks its own pages are made of.
+BOLD = "TAXI_APP_PRIMARY_TEXT"
+PLAIN = "TAXI_APP_SECONDARY_TEXT"
+BAR_TEXT = "TAXI_APP_NAVIGATION_BAR_TEXT"
+BAR_ARROW = "TAXI_APP_NAVIGATION_CHEVRON"
+BAR_LINE = "TAXI_APP_NAVIGATION_BAR_DIVIDER"
+LINE = "TAXI_APP_DIVIDER"
+OUTLINE = "TAXI_APP_BACKGROUND_OUTLINE"
 
 
 class Names:
@@ -30,7 +35,7 @@ class Names:
         self.places = {}  # and half the width and height of what stands there
 
     @staticmethod
-    def _use(names, name):
+    def use(names, name):
         if name not in names:
             names.append(name)
         return name
@@ -95,16 +100,16 @@ def equals(value):
 def shown_if(switch, unless=False):
     """UNLESS turns the switch around."""
     around = node("Converter", node("Invert", value="bool:true"), type="rage__fwuiBoolValueConversion") if unless else None
-    return link("Visible", names._use(names.switches, switch), around) if switch else None
+    return link("Visible", names.use(names.switches, switch), around) if switch else None
 
 
 def live_label(slot, turn):
-    return f"LARPHOTBOX_{slot.upper()}_{turn}"
+    return f"LARPRYDEME_{slot.upper()}_{turn}"
 
 
 def live_text(slot):
     """A page reads a label's words when the label changes, so new words go into the label not shown and the two swap."""
-    names._use(names.texts, slot)
+    names.use(names.texts, slot)
     return link("Text", f"t_{slot}", node(
         "Converter",
         node("Dictionary", *(node("Item", text=live_label(slot, turn), key=str(turn)) for turn in range(2))),
@@ -118,7 +123,7 @@ _count = 0
 def _name(kind):
     global _count
     _count += 1
-    return node("Name", text=f"{kind}_Hotbox_{_count}")
+    return node("Name", text=f"{kind}_RydeMe_{_count}")
 
 
 def corners(radius):
@@ -133,23 +138,27 @@ def stroke(color, thickness):
     )
 
 
-def picture(x, y, size, texture, when=None):
+def picture(x, y, width, texture, height=None, when=None, style=None):
+    """A picture of the phone's, or a blip of the game's map."""
+    is_blip = texture.startswith("BLIP_")
     return node(
         "Item",
-        layout(x, y, size, size),
+        layout(x, y, width, height or width),
         when and links(shown_if(when)),
         node("SpecializedLayoutParams", node("Stretch", text="FILL"), type="rage__fwuiStretchParams"),
+        node("Style", text=style) if style else None,
         _name("IMG"),
-        node("TiledTextureId", text=texture),
+        node("TextureDictionary", text="blips") if is_blip else None,
+        node("Texture" if is_blip else "TiledTextureId", text=texture),
         type="UIImage",
     )
 
 
-def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None, color_if=None):
-    """COLOR_IF is (switch, colour when on, colour when off)."""
+def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None, color_if=None, visible=None, place=None):
+    """COLOR_IF is (switch, colour when on, colour when off), VISIBLE a link of its own, PLACE a layout of its own."""
     bound = links(
-        shown_if(when),
-        link("Color", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
+        visible if visible is not None else shown_if(when),
+        link("Color", names.use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
     )
     fill = None
     if alpha is not None:
@@ -157,7 +166,7 @@ def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None,
         fill = node("FillProperties", solid)
     return node(
         "Item",
-        layout(x, y, width, height),
+        place if place is not None else layout(x, y, width, height),
         bound,
         _name("RECT"),
         node("Color", text=color) if alpha is None else None,
@@ -168,6 +177,25 @@ def rect(x, y, width, height, color, radius=0, alpha=None, edge=None, when=None,
     )
 
 
+def masked(x, y, width, height, radius, *children):
+    """A panel whose corners are cut round, pictures and all, the way the game does it."""
+    inside = panel(0, 0, width, height, *children)
+    mask = node(
+        "Item",
+        layout(0, 0, width, height),
+        node("BehaviorSet", node("Behaviors", node("Item", node("Context", node("Path", text=f"^.{inside.findtext('Name')}")), type="uiMaskBehavior"))),
+        _name("MASK"),
+        corners(radius),
+        type="UIRectangle",
+    )
+    return panel(x, y, width, height, mask, inside)
+
+
+def styled(x, y, width, height, style):
+    """A rectangle that looks as the game's style says."""
+    return node("Item", layout(x, y, width, height), node("Style", text=style), _name("RECT"), type="UIRectangle")
+
+
 def meter(x, y, width, height, color, source, color_if=None, when=None):
     """The game's own bar, filled up to SOURCE of WIDTH. A width bound to a rectangle is read only once."""
     return node(
@@ -175,14 +203,14 @@ def meter(x, y, width, height, color, source, color_if=None, when=None):
         layout(x, y, width, height),
         links(
             shown_if(when),
-            link("Value", names._use(names.sizes, source)),
-            link("FillColor", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
+            link("Value", names.use(names.sizes, source)),
+            link("FillColor", names.use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
         ),
         _name("METER"),
         corners(height / 2),
         node("EnableTrack", value="bool:true"),
         node("FillColor", text=color),
-        node("TrackColor", text=LINE),
+        node("TrackColor", text=CARD),
         number("StrokeThickness", 0),
         number("FillStrokeThickness", 0),
         number("Maximum", width),
@@ -190,23 +218,24 @@ def meter(x, y, width, height, color, source, color_if=None, when=None):
     )
 
 
-def text(x, y, width, words=None, slot=None, size=44, color=INK, bold=False, align="LEFT", lines=1, when=None, unless=False, color_if=None):
+def text(x, y, width, words=None, slot=None, size=44, color=INK, bold=False, align="LEFT", lines=1, when=None, unless=False, color_if=None, style=None):
     """WORDS never change; SLOT is filled by the plugin."""
     bound = links(
         shown_if(when, unless),
         live_text(slot) if slot else None,
-        link("Color", names._use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
+        link("Color", names.use(names.switches, color_if[0]), either(color_if[1], color_if[2])) if color_if else None,
     )
     return node(
         "Item",
         layout(x, y, width),
         bound,
-        node("Style", text=BOLD if bold else PLAIN),
+        node("Style", text=style or (BOLD if bold else PLAIN)),
         _name("TXT"),
         node("RawText", text=words) if words else None,
         node("Color", text=color),
         node("PointSize", value=f"int:{size}"),
         node("HAlign", text=align),
+        node("VAlign", text="TOP"),
         node("ParagraphStyle", text="MULTILINE") if lines > 1 else None,
         type="UIText",
     )
@@ -252,12 +281,12 @@ def canvas(width, height, *children, when=None):
         "Item",
         layout(0, 0, width, height),
         links(shown_if(when)),
-        node("Name", text="CV_Hotbox_Map"),
+        node("Name", text="CV_RydeMe_Map"),
         node("Children", *children),
         type="rage__fwuiCanvas",
     )
 
 
 def page(index, name, *children):
-    names._use(names.numbers, "page")
+    names.use(names.numbers, "page")
     return panel(0, 0, WIDTH, HEIGHT, *children, visible=link("Visible", "page", equals(index)), name=f"PAN_Page_{name}")

@@ -1,6 +1,6 @@
 // The two layouts of the phone that need a word about our app, edited as the game reads them. A stock file, or one that
-// another mod has edited already, comes in; nothing is written to disk. The app itself takes the place of the sandbox app's
-// flow and of one of its buttons; the TV mod uses its screens.
+// another mod (Hotbox, say) has edited already, comes in; nothing is written to disk. The app itself takes the place of two
+// cards of the game's own RydeMe app that nothing in the game refers to, so the passengers' app stays as it is.
 #pragma once
 #include <algorithm>
 #include <string_view>
@@ -11,11 +11,11 @@ namespace phone_edit {
 
 using layout::Tokens;
 
-inline constexpr char kFlowName[] = "phone/app_sandbox/flow/app_sandbox";
-inline constexpr char kScreenName[] = "phone/app_sandbox/controls/list_item_labeled_button";
+inline constexpr char kFlowName[] = "phone/app_taxi/controls/list_item_status_card";
+inline constexpr char kScreenName[] = "phone/app_taxi/controls/list_item_ride_fare_card";
 inline constexpr char kModel[] = "phone/app_weather/flow/app_weather";  // the stock app whose entries are copied
-inline constexpr char kTileFocused[] = "ScriptDatastoreRoot.larphotbox.tile_focused";
-inline constexpr char kAppName[] = "Hotbox";
+inline constexpr char kTileFocused[] = "ScriptDatastoreRoot.larprydeme.tile_focused";
+inline constexpr char kAppName[] = "RydeMe Driver";
 
 enum class File { Other, Launcher, Home, Flow, Screen };
 
@@ -27,10 +27,9 @@ inline File recognise(const uint8_t* bytes, size_t size) {
     const auto has = [](std::string_view in, std::string_view what) { return in.find(what) != std::string_view::npos; };
     if (has(head, "rage__fwuiFlowBlock")) {
         if (has(head, "phone_launcher")) return File::Launcher;
-        if (has(head, "app_sandbox")) return File::Flow;
         return File::Other;
     }
-    if (has(head, "rage__fwuiPrefab")) return has(head, kScreenName) ? File::Screen : File::Other;
+    if (has(head, "rage__fwuiPrefab")) return has(head, kScreenName) ? File::Screen : has(head, kFlowName) ? File::Flow : File::Other;
     if (!has(head, "UIScreen")) return File::Other;
     if (has(text, "WPAN_AppList") && has(text, "GRD_AppName")) return File::Home;
     return File::Other;
@@ -57,7 +56,7 @@ inline bool addLink(Tokens& state, const Tokens& link) {
 // A resource, a link from the home screen and a state for the app's flow, each a copy of the weather app's.
 inline const char* editLauncher(Tokens& t) {
     for (const layout::Token& token : t)
-        if (token.type == layout::kData && !std::strcmp(token.value.c_str(), kFlowName)) return "another mod uses the sandbox app already";
+        if (token.type == layout::kData && !std::strcmp(token.value.c_str(), kFlowName)) return "another mod uses our place in it already";
     size_t resource = 0, link = 0, state = 0, camera = 0;
     int resources = 0, links = 0, states = 0;
     for (size_t i = 0; i < t.size(); i++) {
@@ -76,9 +75,9 @@ inline const char* editLauncher(Tokens& t) {
 
     Tokens ourResource = layout::copy(t, resource), ourLink = layout::copy(t, link), ourState = layout::copy(t, state);
     const bool renamed = layout::replaceWords(ourResource, kModel, kFlowName) == 1 &&
-                         layout::replaceWords(ourLink, "to_app_weather", "to_app_hotbox") == 1 &&
-                         layout::replaceWords(ourLink, "app_weather", "app_hotbox") == 1 &&
-                         layout::replaceWords(ourState, kModel, kFlowName) == 1 && layout::replaceWords(ourState, "app_weather", "app_hotbox") == 1;
+                         layout::replaceWords(ourLink, "to_app_weather", "to_app_rydeme") == 1 &&
+                         layout::replaceWords(ourLink, "app_weather", "app_rydeme") == 1 &&
+                         layout::replaceWords(ourState, kModel, kFlowName) == 1 && layout::replaceWords(ourState, "app_weather", "app_rydeme") == 1;
     if (!renamed || !addLink(ourState, stepBack(layout::copy(t, camera)))) return "the weather app's entries are not as expected";
 
     std::vector<std::pair<size_t, const Tokens*>> pieces{{resource, &ourResource}, {link, &ourLink}, {state, &ourState}};
@@ -89,9 +88,9 @@ inline const char* editLauncher(Tokens& t) {
 
 inline Tokens openHotkey() {
     using namespace layout;
-    Tokens v{open("Item", 1), attribute("type", "uiScreenHotkeyBehavior")};
-    word(v, "Name", "hotboxOpen");
-    v.push_back(open("FlowOp")), word(v, "Link", "to_app_hotbox"), v.push_back(close());
+    Tokens v{layout::open("Item", 1), attribute("type", "uiScreenHotkeyBehavior")};
+    word(v, "Name", "rydemeOpen");
+    v.push_back(open("FlowOp")), word(v, "Link", "to_app_rydeme"), v.push_back(close());
     word(v, "HintText", "IB_SELECT");
     v.push_back({kFalse, "HintVisible", {}});
     word(v, "Message", "rage__fwuiInputMessageAccept");
@@ -123,9 +122,9 @@ inline const char* editHome(Tokens& t) {
     if (!behaviors || !requests || pills != 1) return "the home screen is not as expected";
 
     Tokens ours = copy(t, pill);
-    if (replaceWords(ours, "UiHomeScreenApp._showAppName", kTileFocused) != 1 || replaceWords(ours, "GRD_AppName", "GRD_HotboxName") != 1)
+    if (replaceWords(ours, "UiHomeScreenApp._showAppName", kTileFocused) != 1 || replaceWords(ours, "GRD_AppName", "GRD_RydeMeName") != 1)
         return "the app's name pill is not as expected";
-    replaceWords(ours, "RECT_AppNameBG", "RECT_HotboxNameBG");
+    replaceWords(ours, "RECT_AppNameBG", "RECT_RydeMeNameBG");
     for (size_t i = 0; i < ours.size(); i++) {
         if (!isElement(ours[i], "Item") || wordAt(ours, child(ours, i, "Name")) != "TXT_AppName") continue;
         const size_t name = child(ours, i, "Name"), bound = child(ours, i, "BindingSet");
@@ -135,11 +134,11 @@ inline const char* editHome(Tokens& t) {
         if (bound) ours.erase(ours.begin() + static_cast<std::ptrdiff_t>(bound), ours.begin() + static_cast<std::ptrdiff_t>(past(ours, bound)));
         break;
     }
-    if (replaceWords(ours, "TXT_AppName", "TXT_HotboxName") != 1) return "the app's name is not as expected";
+    if (replaceWords(ours, "TXT_AppName", "TXT_RydeMeName") != 1) return "the app's name is not as expected";
 
     insert(t, past(t, pill), ours);
     const size_t firstRequest = requests + 1, endOfBehaviors = past(t, behaviors) - 1;
-    const Tokens request = binding("BehaviorSet.Behaviors.hotboxOpen.Enabled", kTileFocused);
+    const Tokens request = binding("BehaviorSet.Behaviors.rydemeOpen.Enabled", kTileFocused);
     if (firstRequest > endOfBehaviors) insert(t, firstRequest, request), insert(t, endOfBehaviors, openHotkey());
     else insert(t, endOfBehaviors, openHotkey()), insert(t, firstRequest, request);
     return nullptr;

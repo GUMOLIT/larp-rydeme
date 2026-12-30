@@ -8,15 +8,15 @@
 
 class RoadFinder {
 public:
-    void ask(const hotbox::RoadBook::Ask& ask) {
+    void ask(const rydeme::RoadBook::Ask& ask) {
         if (!known()) return missing_.push_back(ask.leg);
         forget(ask.leg);
         const int id = PATHFIND::_SIMULATED_ROUTE_CREATE({ask.from.x, ask.from.y, ask.from.z}, {ask.to.x, ask.to.y, ask.to.z});
         trips_.push_back({ask.leg, id, 0});
     }
 
-    void step(hotbox::RoadBook& book) {
-        for (const hotbox::Leg leg : missing_) book.answer(leg, {});
+    void step(rydeme::RoadBook& book) {
+        for (const rydeme::Leg leg : missing_) book.answer(leg, {});
         missing_.clear();
         for (size_t i = 0; i < trips_.size();) {
             Trip& trip = trips_[i];
@@ -25,7 +25,7 @@ public:
                 i++;
                 continue;
             }
-            book.answer(trip.leg, isReady ? read(trip.id) : hotbox::Road{});
+            book.answer(trip.leg, isReady ? read(trip.id) : rydeme::Road{});
             PATHFIND::_SIMULATED_ROUTE_DELETE(trip.id);
             trips_.erase(trips_.begin() + static_cast<std::ptrdiff_t>(i));
         }
@@ -33,7 +33,7 @@ public:
 
 private:
     struct Trip {
-        hotbox::Leg leg;
+        rydeme::Leg leg;
         int id;
         int frames;
     };
@@ -52,7 +52,7 @@ private:
         return all;
     }
 
-    void forget(hotbox::Leg leg) {
+    void forget(rydeme::Leg leg) {
         for (size_t i = trips_.size(); i-- > 0;) {
             if (trips_[i].leg != leg) continue;
             PATHFIND::_SIMULATED_ROUTE_DELETE(trips_[i].id);
@@ -67,7 +67,7 @@ private:
         return value;
     }
 
-    static hotbox::Road read(int id) {
+    static rydeme::Road read(int id) {
         const uint8_t* pool = at<const uint8_t*>(image::base(), kPool);
         if (!pool) return {};
         const uint8_t* trip = at<const uint8_t*>(pool, 0);
@@ -78,14 +78,14 @@ private:
             const uint8_t* points = at<const uint8_t*>(trip, 0x78);
             const int count = at<int>(trip, 0x88);
             if (!points || count < 2 || count > kMostPoints) return {};
-            hotbox::Road road(static_cast<size_t>(count));
-            std::memcpy(road.data(), points, road.size() * sizeof(hotbox::Point));
+            rydeme::Road road(static_cast<size_t>(count));
+            std::memcpy(road.data(), points, road.size() * sizeof(rydeme::Point));
             return road;
         }
         return {};
     }
-    static_assert(sizeof(hotbox::Point) == 12);
+    static_assert(sizeof(rydeme::Point) == 12);
 
     std::vector<Trip> trips_;
-    std::vector<hotbox::Leg> missing_;
+    std::vector<rydeme::Leg> missing_;
 };

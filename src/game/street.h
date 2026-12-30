@@ -29,7 +29,7 @@ inline std::string nameAt(Vector3 at) {
 }
 
 // A door or a counter is beside its street, so the look goes outwards until it meets one.
-inline std::string nameNear(hotbox::Point p) {
+inline std::string nameNear(rydeme::Point p) {
     for (const float reach : {0.f, 15.f, 30.f, 50.f, 80.f, 120.f}) {
         for (int turn = 0; turn < (reach > 0 ? 8 : 1); turn++) {
             const float angle = static_cast<float>(turn) * 0.785398f;
@@ -41,7 +41,7 @@ inline std::string nameNear(hotbox::Point p) {
 }
 
 // Both streets of a crossing, or the one that is known.
-inline std::string cornerNear(hotbox::Point p) {
+inline std::string cornerNear(rydeme::Point p) {
     const std::string first = nameNear(p);
     for (const float reach : {15.f, 30.f, 45.f}) {
         for (int turn = 0; turn < 8; turn++) {

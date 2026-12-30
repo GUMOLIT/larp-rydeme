@@ -1,4 +1,4 @@
-// The edits need the game's own layouts, which are not in this repository: HOTBOX_STOCK is a folder with them, as
+// The edits need the game's own layouts, which are not in this repository: RYDEME_STOCK is a folder with them, as
 // `vicerpf extract` writes it. Without it those tests are skipped, and say so.
 #include <cstdlib>
 #include <fstream>
@@ -13,13 +13,14 @@ using namespace layout;
 
 namespace {
 Bytes stock(const char* name) {
-    const char* folder = std::getenv("HOTBOX_STOCK");
+    const char* folder = std::getenv("RYDEME_STOCK");
     if (!folder) return {};
     std::ifstream file(std::string(folder) + "/" + name, std::ios::binary);
     return {std::istreambuf_iterator<char>(file), {}};
 }
-constexpr char kLauncher[] = "9645f8a2a96c09f2.zmt", kHome[] = "phone/app_homescreen/screens/homescreen_main.zmt";
-constexpr char kSandboxFlow[] = "0861b947236de705.zmt", kSandboxScreen[] = "phone/app_sandbox/controls/list_item_labeled_button.zmt";
+constexpr char kLauncher[] = "9645f8a2a96c09f2.zmt", kHome[] = "f1a2138fa194fa06.zmt";
+// The two cards of the RydeMe app that ours take the place of.
+constexpr char kFlowCard[] = "3f39202ec6ce483a.zmt", kScreenCard[] = "5eadd3084038bacd.zmt";
 
 Tokens parsed(const Bytes& bytes) {
     Tokens t;
@@ -31,8 +32,8 @@ int count(const Tokens& t, const std::string& text) {
     return replaceWords(copy, text, "x");
 }
 bool skipped() {
-    if (std::getenv("HOTBOX_STOCK")) return false;
-    std::printf("  skipped: HOTBOX_STOCK is not set\n");
+    if (std::getenv("RYDEME_STOCK")) return false;
+    std::printf("  skipped: RYDEME_STOCK is not set\n");
     return true;
 }
 }  // namespace
@@ -51,11 +52,10 @@ TEST("a cut file is refused") {
 
 TEST("each file is known for what it is") {
     using phone_edit::File, phone_edit::recognise;
-    CHECK(recognise(pages::kFlow, sizeof(pages::kFlow)) == File::Flow);
     CHECK(recognise(pages::kScreen, 100) == File::Other && recognise(nullptr, 5000) == File::Other);
     if (skipped()) return;
-    for (const auto& [name, file] : {std::pair{kLauncher, File::Launcher}, {kHome, File::Home}, {kSandboxFlow, File::Flow}, {kSandboxScreen, File::Screen},
-                                     {"phone/app_taxi/flow/app_taxi.zmt", File::Other}, {"phone/app_taxi/screens/app_taxi_main.zmt", File::Other}}) {
+    for (const auto& [name, file] : {std::pair{kLauncher, File::Launcher}, {kHome, File::Home}, {kFlowCard, File::Flow}, {kScreenCard, File::Screen},
+                                     {"a723f5521d9a7e33.zmt", File::Other}, {"8e6d2fabd158ec06.zmt", File::Other}}) {
         const Bytes bytes = stock(name);
         CHECK(!bytes.empty() && recognise(bytes.data(), bytes.size()) == file);
     }
@@ -66,11 +66,11 @@ TEST("the launcher learns our app and keeps the others") {
     const Tokens before = parsed(stock(kLauncher));
     Tokens after = before;
     CHECK(phone_edit::editLauncher(after) == nullptr);
-    CHECK(count(after, phone_edit::kFlowName) == 2 && count(after, "to_app_hotbox") == 1 && count(after, "app_hotbox") == 2);
+    CHECK(count(after, phone_edit::kFlowName) == 2 && count(after, "to_app_rydeme") == 1 && count(after, "app_rydeme") == 2);
     for (const char* kept : {"to_app_weather", "app_weather", "phone/app_weather/flow/app_weather", "exit_app"})
         CHECK(count(after, kept) == count(before, kept) + (std::string(kept) == "exit_app"));
     CHECK(parsed(write(after)).size() == after.size());
-    CHECK(phone_edit::editLauncher(after) != nullptr);  // the sandbox app is taken now
+    CHECK(phone_edit::editLauncher(after) != nullptr);  // our place is taken now
 }
 
 TEST("the home screen opens our app from our tile only") {
@@ -78,7 +78,7 @@ TEST("the home screen opens our app from our tile only") {
     const Tokens before = parsed(stock(kHome));
     Tokens after = before;
     CHECK(phone_edit::editHome(after) == nullptr);
-    CHECK(count(after, "hotboxOpen") == 1 && count(after, "to_app_hotbox") == 1 && count(after, phone_edit::kTileFocused) == 2);
+    CHECK(count(after, "rydemeOpen") == 1 && count(after, "to_app_rydeme") == 1 && count(after, phone_edit::kTileFocused) == 2);
     CHECK(count(after, phone_edit::kAppName) == 1 && count(after, "GRD_AppName") == 1 && count(after, "TXT_AppName") == 1);
     CHECK(count(after, "UiHomeScreenApp._appHomeScreenFocusedAppLabel") == count(before, "UiHomeScreenApp._appHomeScreenFocusedAppLabel"));
     CHECK(parsed(write(after)).size() == after.size());

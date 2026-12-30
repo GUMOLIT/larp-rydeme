@@ -5,25 +5,25 @@
 #include "../src/notice.h"
 #include "check.h"
 
-using namespace hotbox;
+using namespace rydeme;
 using phone::Listener, phone::Press;
 
 TEST("a held phone keeps only the last notice, and not for long") {
-    hotbox::NoticeDesk desk;
+    rydeme::NoticeDesk desk;
     desk.put({"You missed an order.", 6000, false}, 1);
     desk.put({"New order", 15000, true}, 2);
     CHECK(!desk.take(3, true));
     CHECK(desk.take(40, false)->words == "New order" && !desk.take(41, false));
     desk.put({"New order", 15000, true}, 50);
-    desk.dropOrder();
+    desk.dropRequest();
     CHECK(!desk.take(51, false));
     desk.put({"Take a photo first.", 6000, false}, 60);
-    desk.dropOrder();
+    desk.dropRequest();
     CHECK(!desk.take(85, true) && !desk.take(86, false));
 }
 
 TEST("the phone taken out at a notice opens the app, and at any other time it doesn't") {
-    hotbox::NoticeDesk desk;
+    rydeme::NoticeDesk desk;
     CHECK(!desk.isAnswer(1, false, true) && desk.isAnswer(1.1, true, false) && desk.isAnswer(3, true, false));
     desk.answered();
     CHECK(!desk.isAnswer(3.1, true, false) && !desk.isAnswer(4, false, false));
@@ -81,18 +81,35 @@ TEST("the splash takes no presses, then the first page does") {
     CHECK(!screen.meaning(Press::Button0, 11.1));
     CHECK(screen.meaning(Press::Button0, 12) == Action::GoOnline);
     driver.press(Action::GoOnline, world), screen.paint(driver, world, {}, 12.01);
-    CHECK(screen.meaning(Press::Button0, 12.1) == Action::ByOffer);
+    CHECK(screen.meaning(Press::Button0, 12.1) == Action::Standard);
 }
 
-TEST("an offer that comes under the thumb is not taken by the press") {
+TEST("the cars to choose from take the place of the buttons") {
     Driver driver(3);
     World world;
     world.player = {-1626, -497, 4};
     Screen screen;
-    driver.press(Action::GoOnline, world), driver.press(Action::ByOffer, world);
+    using pages::Switch;
+    const auto on = [&](Switch which) { return screen.view().on(which); };
+    screen.paint(driver, world, {}, 1);
+    CHECK(on(Switch::Drawer) && !on(Switch::Choices) && on(Switch::Button0Shown));
+    driver.press(Action::GoOnline, world);
+    CHECK(screen.paint(driver, world, {}, 2).page == pages::Shown::ChooseProduct);
+    CHECK(!on(Switch::Drawer) && on(Switch::Choices) && !on(Switch::Button0Shown));
+    CHECK(screen.meaning(Press::Button0, 3) == Action::Standard && screen.meaning(Press::Button1, 3) == Action::Premium);
+    screen.meaning(Press::Opened, 4), screen.paint(driver, world, {}, 4);
+    CHECK(!on(Switch::Drawer) && !on(Switch::Choices));
+}
+
+TEST("a request that comes under the thumb is not taken by the press") {
+    Driver driver(3);
+    World world;
+    world.player = {-1626, -497, 4};
+    Screen screen;
+    driver.press(Action::GoOnline, world), driver.press(Action::Standard, world);
     screen.paint(driver, world, {}, 1);
     world.seconds = 297, driver.tick(world), world.seconds = 300, driver.tick(world);
-    CHECK(screen.paint(driver, world, {}, 300).page == pages::Shown::Offer);
+    CHECK(screen.paint(driver, world, {}, 300).page == pages::Shown::Request);
     CHECK(!screen.meaning(Press::Button0, 300.2) && screen.meaning(Press::Button0, 300.8) == Action::Accept);
 }
 
@@ -104,7 +121,7 @@ TEST("the focus index moves once after each page change") {
     CHECK(screen.focus(5) == 0 && screen.focus(5.1) == 1 && screen.focus(5.3) == 0);
 }
 
-TEST("a crash hurts the food and braking doesn't") {
+TEST("a crash hurts the passenger and braking doesn't") {
     Jolts jolts;
     double seconds = 0, harm = 0;
     float speed = 25;

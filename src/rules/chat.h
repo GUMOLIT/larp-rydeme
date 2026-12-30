@@ -1,21 +1,21 @@
-// What a driver and a customer write to each other.
+// What a driver and a passenger write to each other before the ride.
 #pragma once
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
-#include "offer.h"
+#include "ride.h"
 
-namespace hotbox {
+namespace rydeme {
 
-enum class Topic { OnMyWay, StillWaiting, Here, WhichDoor, Call };
+enum class Topic { OnMyWay, Here, Where, Call };
 
 inline const char* wordsOn(Topic topic) {
     switch (topic) {
         case Topic::OnMyWay: return "On my way!";
-        case Topic::StillWaiting: return "Still waiting for the kitchen. Sorry!";
-        case Topic::Here: return "I'm here with your order.";
-        case Topic::WhichDoor: return "Which entrance is it?";
+        case Topic::Here: return "I'm at the pickup.";
+        case Topic::Where: return "Where are you exactly?";
         default: return "You called.";
     }
 }
@@ -31,21 +31,22 @@ public:
 
     void begin() { lines_.clear(), answer_.reset(); }
 
-    void write(Topic topic, const Drop& to, Random& random, double now) {
+    void write(Topic topic, const Ride& ride, Random& random, double now) {
         add({true, wordsOn(topic)});
-        answer_ = Answer{now + random.between(1.5, 4.0), answerOn(topic, to, random)};
+        std::string words = topic == Topic::Call ? "No answer." : "";
+        if (ride.comes) words = lineOf(ride.who().voice, topic == Topic::OnMyWay ? Cue::OnMyWay : topic == Topic::Where ? Cue::Where : Cue::Here, random);
+        answer_ = Answer{now + random.between(1.5, 4.0), std::move(words)};
     }
 
-    // The customer writes of their own accord, unless they are about to answer.
-    void hear(Cue cue, const Drop& from, Random& random, double at) {
-        if (!answer_ && from.presence != Presence::Away) answer_ = Answer{at, lineOf(from.who().voice, cue, random)};
+    // The passenger writes of their own accord, unless they are about to answer. Who isn't coming doesn't.
+    void hear(Cue cue, const Ride& ride, Random& random, double at) {
+        if (!answer_ && ride.comes) answer_ = Answer{at, lineOf(ride.who().voice, cue, random)};
     }
 
-    // TRUE when a line of the customer has come.
+    // TRUE when a line of the passenger has come.
     bool step(double now) {
         if (!answer_ || now < answer_->at) return false;
-        const std::string words = answer_->words;
-        answer_.reset();
+        const std::string words = std::exchange(answer_, std::nullopt)->words;
         if (!words.empty()) add({false, words});
         return !words.empty();
     }
@@ -58,20 +59,6 @@ private:
         std::string words;
     };
 
-    static std::string answerOn(Topic topic, const Drop& who, Random& random) {
-        if (who.presence == Presence::Away) return topic == Topic::Call ? "No answer." : "";
-        return lineOf(who.who().voice, cueFor(topic, who), random);
-    }
-    static Cue cueFor(Topic topic, const Drop& who) {
-        switch (topic) {
-            case Topic::OnMyWay: return Cue::OnMyWay;
-            case Topic::StillWaiting: return Cue::StillWaiting;
-            case Topic::WhichDoor: return who.onCorner() ? Cue::Corner : who.note().spot == Spot::BackDoor ? Cue::BackDoor : Cue::FrontDoor;
-            default: break;
-        }
-        return who.note().inPerson ? Cue::HereWaiting : Cue::HereLeave;
-    }
-
     void add(ChatLine line) {
         lines_.push_back(std::move(line));
         if (lines_.size() > kLinesKept) lines_.erase(lines_.begin());
@@ -81,4 +68,4 @@ private:
     std::optional<Answer> answer_;
 };
 
-}  // namespace hotbox
+}  // namespace rydeme

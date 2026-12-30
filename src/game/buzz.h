@@ -8,18 +8,18 @@
 #include "sdk/inc/main.h"
 #include "../notice.h"
 #include "notification.h"
-#include "order_chime.h"
+#include "ride_chime.h"
 #include "phone_page.h"
 
 class Buzz {
 public:
-    Buzz(uint64_t icon, OrderChime chime) : cards_(icon), chime_(std::move(chime)) {
+    Buzz(uint64_t icon, RideChime chime) : cards_(icon), chime_(std::move(chime)) {
         // Newer than the ViceHook this is built for, so it is looked up.
         const HMODULE hook = GetModuleHandleW(L"ViceHook.dll");
         badge_ = hook ? reinterpret_cast<Badge>(reinterpret_cast<void*>(GetProcAddress(hook, "phoneAppBadge"))) : nullptr;
     }
 
-    void order(const std::string& words, double now) {
+    void request(const std::string& words, double now) {
         clear();
         desk_.put({words, 15000, true}, now);
     }
@@ -30,19 +30,19 @@ public:
     static void hint(const std::string& words) { hudSubtitle(words.c_str(), kHintMs); }
 
     void step(double now, bool holdsPhone) {
-        chimeForOrder(now);
+        chimeForRequest(now);
         if (const auto notice = desk_.take(now, holdsPhone)) {
             card_ = cards_.post(kSender, notice->words, notice->milliseconds);
-            if (notice->isOrder) order_ = card_, chimesAt_ = 0;
+            if (notice->isRequest) request_ = card_, chimesAt_ = 0;
         }
         if (desk_.isAnswer(now, holdsPhone, card_ && !holdsPhone && cards_.isUp(card_)) && phone_page::openOurs()) desk_.answered();
     }
 
-    // Takes the card of an order down.
+    // Takes the card of a request down.
     void clear() {
-        desk_.dropOrder();
-        cards_.withdraw(order_);
-        order_ = 0;
+        desk_.dropRequest();
+        cards_.withdraw(request_);
+        request_ = 0;
         chime_.stop();
     }
 
@@ -59,9 +59,9 @@ public:
 
 private:
     // The card starts with the tone of a message, so the chime waits for its end. A phone on silent buzzes.
-    void chimeForOrder(double now) {
+    void chimeForRequest(double now) {
         constexpr double kToneSeconds = 0.9, kBegan = -1;
-        if (!order_ || !cards_.isUp(order_)) return chime_.stop();
+        if (!request_ || !cards_.isUp(request_)) return chime_.stop();
         if (chimesAt_ == kBegan) return chime_.step();
         if (chimesAt_ == 0) chimesAt_ = now + kToneSeconds;
         if (now < chimesAt_) return;
@@ -71,13 +71,13 @@ private:
     }
 
     using Badge = BOOL (*)(uint32_t, BOOL);
-    static constexpr const char* kSender = "Hotbox";
+    static constexpr const char* kSender = "RydeMe";
     static constexpr int kObjectiveMs = 9000, kHintMs = 3500;
 
-    hotbox::NoticeDesk desk_;
+    rydeme::NoticeDesk desk_;
     Notifications cards_;
-    OrderChime chime_;
-    uint32_t card_ = 0, order_ = 0;
+    RideChime chime_;
+    uint32_t card_ = 0, request_ = 0;
     double chimesAt_ = 0;
     std::string objective_;
     Badge badge_ = nullptr;

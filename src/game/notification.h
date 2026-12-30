@@ -16,8 +16,8 @@ public:
         const uint64_t service = find();
         uint64_t nobody = 0;
         if (!service || !scriptFunctionCall(kLists, kEmptyList, nullptr, 0, &nobody, 1)) return 0;
-        const uint32_t turn = next_++ % kLabels, id = names::joaat("larphotbox_notification") + next_;
-        const uint32_t titleLabel = names::joaat("larphotbox_title"), wordsLabel = names::joaat("larphotbox_words") + turn;
+        const uint32_t turn = next_++ % kLabels, id = names::joaat("larprydeme_notification") + next_;
+        const uint32_t titleLabel = names::joaat("larprydeme_title"), wordsLabel = names::joaat("larprydeme_words") + turn;
         textLabelSet(titleLabel, title.c_str());
         textLabelSet(wordsLabel, words.c_str());
         Hash player = PLAYER::VI_GET_PLAYER_CHARACTER_HASH(PLAYER::GET_PLAYER_INDEX());

@@ -12,7 +12,7 @@
 class Publisher {
 public:
     void begin() {
-        const Hash box = DATABINDING::_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(0, names::joaat("larphotbox"));
+        const Hash box = DATABINDING::_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(0, names::joaat("larprydeme"));
         root_ = static_cast<int>(box);
         for (int i = 0; i < pages::kTextCount; i++) turns_[at(i)] = number(std::string("t_") + pages::kTextNames[i]);
         for (int i = 0; i < pages::kNumberCount; i++) numbers_[at(i)] = number(pages::kNumberNames[i]);
@@ -26,7 +26,7 @@ public:
         tileFocused_ = flag("tile_focused");
     }
 
-    void show(const hotbox::View& view, int focus) {
+    void show(const rydeme::View& view, int focus) {
         for (int i = 0; i < pages::kTextCount; i++) say(i, view.texts[at(i)]);
         for (int i = 0; i < pages::kSwitchCount; i++) write(switches_[at(i)], switchNow_[at(i)], view.switches[at(i)]);
         for (int i = 0; i < pages::kSizeCount; i++) write(sizes_[at(i)], sizeNow_[at(i)], std::round(view.sizes[at(i)]));
@@ -34,7 +34,9 @@ public:
             write(across_[at(i)], acrossNow_[at(i)], std::round(view.places[at(i)].x - pages::kHalfWidth[i]));
             write(down_[at(i)], downNow_[at(i)], std::round(view.places[at(i)].y - pages::kHalfHeight[i]));
         }
-        write(numbers_[at(static_cast<int>(pages::Number::Focus))], focusNow_, focus);
+        const bool choosing = view.on(pages::Switch::Choices);
+        write(numbers_[at(static_cast<int>(pages::Number::Focus))], focusNow_, choosing ? 0 : focus);
+        write(numbers_[at(static_cast<int>(pages::Number::ChoiceFocus))], choiceFocusNow_, choosing ? focus : 0);
         write(numbers_[at(static_cast<int>(pages::Number::Page))], pageNow_, static_cast<int>(view.page));
     }
 
@@ -43,7 +45,7 @@ public:
     // Everything is written again at the next show: a loaded save can start with an empty data store.
     void forget() {
         switchNow_ = {}, sizeNow_ = {}, acrossNow_ = {}, downNow_ = {};
-        focusNow_ = pageNow_ = {};
+        focusNow_ = choiceFocusNow_ = pageNow_ = {};
         tileFocusedNow_ = {};
         for (int i = 0; i < pages::kTextCount; i++) DATABINDING::_DATABINDING_WRITE_DATA_INT(turns_[at(i)], turnNow_[at(i)]);
     }
@@ -69,7 +71,7 @@ private:
         std::optional<std::string>& now = wordsNow_[at(slot)];
         if (now == words) return;
         const int turn = 1 - turnNow_[at(slot)];
-        const std::string label = std::string("larphotbox_") + pages::kTextNames[slot] + "_" + std::to_string(turn);
+        const std::string label = std::string("larprydeme_") + pages::kTextNames[slot] + "_" + std::to_string(turn);
         if (!textLabelSet(names::joaat(label), words.empty() ? " " : words.c_str())) return;
         DATABINDING::_DATABINDING_WRITE_DATA_INT(turns_[at(slot)], turn);
         turnNow_[at(slot)] = turn;
@@ -86,6 +88,6 @@ private:
     std::array<std::optional<float>, pages::kSizeCount> sizeNow_;
     std::array<int, pages::kPlaceCount> across_{}, down_{};
     std::array<std::optional<float>, pages::kPlaceCount> acrossNow_, downNow_;
-    std::optional<int> focusNow_, pageNow_;
+    std::optional<int> focusNow_, choiceFocusNow_, pageNow_;
     std::optional<bool> tileFocusedNow_;
 };
