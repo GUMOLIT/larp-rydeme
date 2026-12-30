@@ -70,6 +70,10 @@ vicerpf extract <game>/navmeshes.rpf -r -p "*.znv" -o tiles
 sh tools/places/make.sh map.csv tiles
 ```
 
+## Releases
+
+Run the **build** workflow with a version such as `1.0.0`. It builds and tests the mod and leaves a draft release with the plugin, which you publish by hand. Without a version it only builds.
+
 ## Contributing
 
 Pull requests are welcome at [GUMOLIT/larp-rydeme](https://github.com/GUMOLIT/larp-rydeme).

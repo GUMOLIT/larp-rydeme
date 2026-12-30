@@ -2,6 +2,10 @@ name: build
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version of a draft release, such as 1.0.0. Leave it empty to only build.
+        required: false
 
 permissions:
   contents: read
@@ -34,3 +38,21 @@ jobs:
           name: LarpRydeMe
           path: build/LarpRydeMe.asi
           if-no-files-found: error
+
+  release:
+    if: inputs.version != ''
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: LarpRydeMe
+      - name: Draft the release
+        run: sh .github/draft-release.sh "$VERSION"
