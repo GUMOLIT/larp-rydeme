@@ -1,0 +1,36 @@
+name: build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-python
+            mingw-w64-ucrt-x86_64-python-pytest
+      - name: Build
+        run: sh build.sh
+      - name: Test
+        run: sh test.sh
+      - name: Test the pages
+        run: python3 -m pytest -q tests
+      - uses: actions/upload-artifact@v7
+        with:
+          name: LarpRydeMe
+          path: build/LarpRydeMe.asi
+          if-no-files-found: error
